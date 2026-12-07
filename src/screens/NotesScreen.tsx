@@ -18,7 +18,7 @@ import {
   BLUE,
   Card,
   EmptyState,
-  ModalSheet,
+  CenteredModal,
   PrimaryButton,
   SectionTitle,
 } from '../components/ui';
@@ -279,7 +279,7 @@ export default function NotesScreen() {
       <View style={{ height: 24 }} />
 
       {/* Editor catatan */}
-      <ModalSheet visible={editor !== null} onClose={() => setEditor(null)}>
+      <CenteredModal visible={editor !== null} onClose={() => setEditor(null)}>
         <Text style={[styles.modalTitle, { color: theme.text }]}>
           {editor?.note ? 'Ubah catatan' : 'Catatan baru'}
         </Text>
@@ -331,10 +331,10 @@ export default function NotesScreen() {
             </TouchableOpacity>
           </View>
         ) : null}
-      </ModalSheet>
+      </CenteredModal>
 
       {/* Pola kunci */}
-      <ModalSheet visible={patternFor !== null} onClose={() => setPatternFor(null)}>
+      <CenteredModal visible={patternFor !== null} onClose={() => setPatternFor(null)}>
         {patternFor ? (
           <PatternLock
             mode={patternFor.mode}
@@ -343,7 +343,7 @@ export default function NotesScreen() {
             onCancel={() => setPatternFor(null)}
           />
         ) : null}
-      </ModalSheet>
+      </CenteredModal>
     </ScrollView>
   );
 }
