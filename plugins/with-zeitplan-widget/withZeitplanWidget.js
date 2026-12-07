@@ -1,0 +1,410 @@
+/**
+ * Expo config plugin: widget layar beranda Android untuk Zeitplan.
+ *
+ * Dipakai saat `expo prebuild` / `eas build` (bukan di Expo Go).
+ * Plugin ini menambahkan ke proyek Android:
+ *  - res/xml/zeitplan_widget_info.xml   (AppWidgetProviderInfo)
+ *  - res/layout/zeitplan_widget.xml     (tampilan widget / RemoteViews)
+ *  - res/drawable/zeitplan_widget_bg.xml (latar kartu liquid glass gelap)
+ *  - ZeitplanWidgetProvider.kt          (AppWidgetProvider, baca widget.json)
+ *  - entri <receiver> di AndroidManifest.xml
+ *
+ * Cara pakai (dilakukan pemilik proyek, bukan plugin ini):
+ *   tambahkan "./plugins/with-zeitplan-widget/withZeitplanWidget"
+ *   ke array "plugins" di app.json, lalu jalankan `eas build`.
+ *
+ * CommonJS, mengikuti gaya config plugin Expo (@expo/config-plugins).
+ */
+const { withAndroidManifest, withDangerousMod } = require('@expo/config-plugins');
+const fs = require('fs');
+const path = require('path');
+
+const PROVIDER_CLASS = 'id.my.zeitplan.app.ZeitplanWidgetProvider';
+const PROVIDER_SHORT_NAME = '.ZeitplanWidgetProvider';
+
+const WIDGET_INFO_XML = `<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="180dp"
+    android:updatePeriodMillis="1800000"
+    android:previewLayout="@layout/zeitplan_widget"
+    android:initialLayout="@layout/zeitplan_widget"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />
+`;
+
+const WIDGET_BG_XML = `<?xml version="1.0" encoding="utf-8"?>
+<!-- Latar kartu widget: liquid glass gelap, gradasi navy seperti contoh. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="135"
+        android:startColor="#0B2CB1"
+        android:endColor="#03195B"
+        android:type="linear" />
+    <corners android:radius="24dp" />
+    <stroke
+        android:width="1dp"
+        android:color="#3781FC" />
+</shape>
+`;
+
+function widgetRow(n) {
+  return `
+        <LinearLayout
+            android:id="@+id/widget_item_${n}"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <View
+                android:id="@+id/widget_item_${n}_bar"
+                android:layout_width="4dp"
+                android:layout_height="36dp"
+                android:background="#2668E8" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_item_${n}_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_item_${n}_time"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="#CBE9FD"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>`;
+}
+
+const WIDGET_LAYOUT_XML = `<?xml version="1.0" encoding="utf-8"?>
+<!-- Layout widget (RemoteViews): kartu gelap + tanggal + 3 upcoming. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/zeitplan_widget_bg"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Zeitplan"
+        android:textColor="#3781FC"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_date"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textColor="#FFFFFF"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/widget_day"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="#CBE9FD"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/widget_count"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textColor="#9DB8E8"
+        android:textSize="12sp" />
+${widgetRow(1)}${widgetRow(2)}${widgetRow(3)}
+    <TextView
+        android:id="@+id/widget_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Buka Zeitplan untuk melihat jadwalmu"
+        android:textColor="#CBE9FD"
+        android:textSize="13sp"
+        android:visibility="gone" />
+</LinearLayout>
+`;
+
+const WIDGET_PROVIDER_KT = `package id.my.zeitplan.app
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.view.View
+import android.widget.RemoteViews
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Widget layar beranda Zeitplan (Android AppWidget).
+ *
+ * Data dibaca dari file widget.json yang ditulis sisi JavaScript
+ * (src/lib/widgetData.ts -> FileSystem.documentDirectory/widget.json).
+ * Karena letak documentDirectory di Android bisa berada langsung di
+ * filesDir atau di bawah ExperienceData/<...>, file dicari secara
+ * rekursif sampai kedalaman 3 dari filesDir.
+ *
+ * Bila file belum ada (aplikasi belum pernah menulis data widget),
+ * widget menampilkan "Buka Zeitplan untuk melihat jadwalmu".
+ * Ketuk widget di mana saja membuka aplikasi.
+ */
+class ZeitplanWidgetProvider : AppWidgetProvider() {
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+    ) {
+        for (appWidgetId in appWidgetIds) {
+            updateWidget(context, appWidgetManager, appWidgetId)
+        }
+    }
+
+    private fun updateWidget(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+    ) {
+        val views = RemoteViews(context.packageName, R.layout.zeitplan_widget)
+
+        // Ketuk widget -> buka aplikasi.
+        val launchIntent: Intent? =
+            context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            0,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
+
+        val data = readWidgetData(context)
+        if (data == null) {
+            views.setTextViewText(R.id.widget_date, "Zeitplan")
+            views.setTextViewText(R.id.widget_day, "")
+            views.setTextViewText(R.id.widget_count, "")
+            views.setTextViewText(
+                R.id.widget_empty,
+                "Buka Zeitplan untuk melihat jadwalmu",
+            )
+            views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
+            hideAllItems(views)
+        } else {
+            views.setTextViewText(
+                R.id.widget_date,
+                data.optString("dateLabel", ""),
+            )
+            views.setTextViewText(
+                R.id.widget_day,
+                data.optString("dayLabel", ""),
+            )
+            val total = data.optInt("totalCount", 0)
+            views.setTextViewText(
+                R.id.widget_count,
+                "$total acara hari ini",
+            )
+
+            val items = data.optJSONArray("items")
+            val rowIds = intArrayOf(
+                R.id.widget_item_1,
+                R.id.widget_item_2,
+                R.id.widget_item_3,
+            )
+            val barIds = intArrayOf(
+                R.id.widget_item_1_bar,
+                R.id.widget_item_2_bar,
+                R.id.widget_item_3_bar,
+            )
+            val titleIds = intArrayOf(
+                R.id.widget_item_1_title,
+                R.id.widget_item_2_title,
+                R.id.widget_item_3_title,
+            )
+            val timeIds = intArrayOf(
+                R.id.widget_item_1_time,
+                R.id.widget_item_2_time,
+                R.id.widget_item_3_time,
+            )
+
+            var shown = 0
+            for (i in 0 until 3) {
+                val item = items?.optJSONObject(i)
+                if (item == null) {
+                    views.setViewVisibility(rowIds[i], View.GONE)
+                    continue
+                }
+                shown += 1
+                views.setViewVisibility(rowIds[i], View.VISIBLE)
+                views.setTextViewText(titleIds[i], item.optString("title", ""))
+                views.setTextViewText(timeIds[i], item.optString("time", ""))
+                val color = try {
+                    Color.parseColor(item.optString("color", "#2668E8"))
+                } catch (_: IllegalArgumentException) {
+                    Color.parseColor("#2668E8")
+                }
+                views.setInt(barIds[i], "setBackgroundColor", color)
+            }
+
+            if (shown == 0) {
+                views.setTextViewText(
+                    R.id.widget_empty,
+                    "Tidak ada acara berikutnya",
+                )
+                views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
+            } else {
+                views.setViewVisibility(R.id.widget_empty, View.GONE)
+            }
+        }
+
+        appWidgetManager.updateAppWidget(appWidgetId, views)
+    }
+
+    private fun hideAllItems(views: RemoteViews) {
+        views.setViewVisibility(R.id.widget_item_1, View.GONE)
+        views.setViewVisibility(R.id.widget_item_2, View.GONE)
+        views.setViewVisibility(R.id.widget_item_3, View.GONE)
+    }
+
+    private fun readWidgetData(context: Context): JSONObject? {
+        val file = findWidgetFile(context.filesDir) ?: return null
+        return try {
+            JSONObject(file.readText(Charsets.UTF_8))
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun findWidgetFile(dir: File, depth: Int = 0): File? {
+        val direct = File(dir, "widget.json")
+        if (direct.exists()) return direct
+        if (depth >= 3) return null
+        val children = dir.listFiles() ?: return null
+        for (child in children) {
+            if (child.isDirectory) {
+                val found = findWidgetFile(child, depth + 1)
+                if (found != null) return found
+            }
+        }
+        return null
+    }
+}
+`;
+
+function writeFile(projectRoot, relPath, contents) {
+  const fullPath = path.join(projectRoot, relPath);
+  fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+  fs.writeFileSync(fullPath, contents);
+}
+
+function withZeitplanWidget(config) {
+  // 1) Daftarkan provider widget di AndroidManifest.xml.
+  config = withAndroidManifest(config, (modConfig) => {
+    const manifest = modConfig.modResults.manifest;
+    const app = manifest.application && manifest.application[0];
+    if (!app) return modConfig;
+    app.receiver = app.receiver || [];
+    const alreadyRegistered = app.receiver.some((r) => {
+      const name = r.$ && r.$['android:name'];
+      return name === PROVIDER_CLASS || name === PROVIDER_SHORT_NAME;
+    });
+    if (!alreadyRegistered) {
+      app.receiver.push({
+        $: {
+          'android:name': PROVIDER_CLASS,
+          'android:exported': 'true',
+          'android:label': 'Zeitplan',
+        },
+        'intent-filter': [
+          {
+            action: [
+              {
+                $: {
+                  'android:name':
+                    'android.appwidget.action.APPWIDGET_UPDATE',
+                },
+              },
+            ],
+          },
+        ],
+        'meta-data': [
+          {
+            $: {
+              'android:name': 'android.appwidget.provider',
+              'android:resource': '@xml/zeitplan_widget_info',
+            },
+          },
+        ],
+      });
+    }
+    return modConfig;
+  });
+
+  // 2) Tulis file-file native Android (res + provider Kotlin) saat prebuild.
+  config = withDangerousMod(config, [
+    'android',
+    async (modConfig) => {
+      const projectRoot = modConfig.modRequest.projectRoot;
+      const androidRoot = path.join(projectRoot, 'android');
+      writeFile(
+        androidRoot,
+        path.join('app', 'src', 'main', 'res', 'xml', 'zeitplan_widget_info.xml'),
+        WIDGET_INFO_XML,
+      );
+      writeFile(
+        androidRoot,
+        path.join('app', 'src', 'main', 'res', 'layout', 'zeitplan_widget.xml'),
+        WIDGET_LAYOUT_XML,
+      );
+      writeFile(
+        androidRoot,
+        path.join('app', 'src', 'main', 'res', 'drawable', 'zeitplan_widget_bg.xml'),
+        WIDGET_BG_XML,
+      );
+      writeFile(
+        androidRoot,
+        path.join(
+          'app',
+          'src',
+          'main',
+          'java',
+          'id',
+          'my',
+          'zeitplan',
+          'app',
+          'ZeitplanWidgetProvider.kt',
+        ),
+        WIDGET_PROVIDER_KT,
+      );
+      return modConfig;
+    },
+  ]);
+
+  return config;
+}
+
+module.exports = withZeitplanWidget;
