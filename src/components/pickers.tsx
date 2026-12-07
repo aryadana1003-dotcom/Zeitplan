@@ -37,9 +37,17 @@ export function DateField({
   const { theme } = useTheme();
   const [show, setShow] = useState(false);
 
-  const onPick = (_e: DateTimePickerEvent, date?: Date) => {
+  // PENTING: di Android, `onChange` dipanggil DUA macam peristiwa —
+  // 'set' (user menekan OK, membawa tanggal/jam BARU) dan 'dismissed'
+  // (dialog ditutup tanpa OK, membawa nilai LAMA saat dialog dibuka).
+  // Handler lama mengabaikan `event.type` dan memakai `date` apa adanya,
+  // sehingga peristiwa 'dismissed' yang datang belakangan menimpa jam
+  // yang baru dipilih dengan jam lama — jam "kembali-kembali sendiri".
+  // Perbaikan: hanya terapkan nilai bila type === 'set'; saat 'dismissed'
+  // jangan ubah apa-apa, cukup sembunyikan picker.
+  const onPick = (e: DateTimePickerEvent, date?: Date) => {
     if (Platform.OS === 'android') setShow(false);
-    if (date) onChange(toKey(date));
+    if (e.type === 'set' && date) onChange(toKey(date));
   };
 
   return (
@@ -76,9 +84,12 @@ export function TimeField({
   const { theme } = useTheme();
   const [show, setShow] = useState(false);
 
-  const onPick = (_e: DateTimePickerEvent, date?: Date) => {
+  // Sama seperti DateField: hanya terapkan nilai bila type === 'set'.
+  // Peristiwa 'dismissed' membawa nilai lama dan tidak boleh menimpa
+  // jam yang baru dipilih (lihat komentar di DateField).
+  const onPick = (e: DateTimePickerEvent, date?: Date) => {
     if (Platform.OS === 'android') setShow(false);
-    if (date) onChange(`${pad(date.getHours())}:${pad(date.getMinutes())}`);
+    if (e.type === 'set' && date) onChange(`${pad(date.getHours())}:${pad(date.getMinutes())}`);
   };
 
   return (
