@@ -25,7 +25,7 @@ export { BLUE, BLUE_LIGHT, FONT, YELLOW };
  * Konstanta warna lama (NAVY/BG/MUTED/CARD/BORDER) sudah dihapus pada
  * ronde perbaikan desain 2026-12-07: semuanya sudah tidak dipakai di
  * layar mana pun, dan CARD = '#FFFFFF' adalah latar putih solid yang
- * tidak boleh lagi dipakai di dalam kartu kaca.
+ * tidak boleh lagi dipakai di dalam kartu.
  */
 
 /**
@@ -65,10 +65,11 @@ export function OwlImage({ size = 96 }: { size?: number }) {
 }
 
 /**
- * Latar gradasi liquid glass untuk seluruh layar. Dipakai sebagai root
- * di App.tsx; layar-layar di dalamnya transparan supaya gradasi terlihat.
+ * Latar gradasi untuk seluruh layar. Dipakai sebagai root di App.tsx;
+ * gradasi biru dipertahankan, tetapi TIDAK ADA lagi efek kaca/blur —
+ * semua permukaan di atasnya memakai warna solid (lihat theme.ts).
  */
-export function GlassBackground({
+export function AppBackground({
   children,
   style,
 }: {
@@ -220,7 +221,7 @@ export function CenteredModal({
 /** Alias lama — semua pemakaian sudah beralih ke CenteredModal. */
 export const ModalSheet = CenteredModal;
 
-/** Kartu kaca liquid glass: latar semi-transparan + border terang. */
+/** Kartu solid: latar solid + border jelas (tanpa efek kaca). */
 export function Card({ children, style }: { children: React.ReactNode; style?: object }) {
   const { theme } = useTheme();
   return (
@@ -260,8 +261,9 @@ export function SectionTitle({
 
 export function CategoryChip({ category }: { category: Category }) {
   const color = CATEGORY_COLORS[category];
+  const { theme } = useTheme();
   return (
-    <View style={[styles.chip, { backgroundColor: `${color}1A` }]}>
+    <View style={[styles.chip, { backgroundColor: theme.chipBg }]}>
       <View style={[styles.chipDot, { backgroundColor: color }]} />
       <Text style={[styles.chipText, { color }]}>{category}</Text>
     </View>
@@ -372,7 +374,7 @@ export function EmptyState({
 const styles = StyleSheet.create({
   owl: {
     alignItems: 'center',
-    backgroundColor: 'rgba(203,233,253,0.85)',
+    backgroundColor: '#CBE9FD',
     borderColor: YELLOW,
     borderWidth: 2,
     justifyContent: 'center',
@@ -396,6 +398,7 @@ const styles = StyleSheet.create({
   subHeaderTitle: { fontFamily: FONT.bold, fontSize: 18 },
   modalOverlay: {
     alignItems: 'center',
+    // Lapisan gelap peredup di belakang pop-up (bukan efek kaca).
     backgroundColor: 'rgba(3,25,91,0.55)',
     flex: 1,
     justifyContent: 'center',
