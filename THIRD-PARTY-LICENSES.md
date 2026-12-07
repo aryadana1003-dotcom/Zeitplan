@@ -1,0 +1,79 @@
+# Lisensi Pihak Ketiga (Third-Party Licenses)
+
+Zeitplan sendiri berlisensi **MIT** (lihat `LICENSE`). File ini mencantumkan
+semua pustaka, font, dan perkakas yang dipakai proyek ini beserta lisensinya.
+**Semua yang dipakai adalah sumber terbuka** — tidak ada pustaka, ikon, font,
+model, atau data proprietary / berlisensi tertutup di repo ini.
+
+## Pustaka runtime (dependencies)
+
+| Pustaka | Versi | Lisensi | Sumber |
+| --- | --- | --- | --- |
+| expo | ~52.0.0 | MIT | https://github.com/expo/expo |
+| react | 18.3.1 | MIT | https://github.com/facebook/react |
+| react-native | 0.76.5 | MIT | https://github.com/facebook/react-native |
+| @react-native-async-storage/async-storage | 1.24.0 | MIT | https://github.com/react-native-async-storage/async-storage |
+| expo-status-bar | ~2.0.0 | MIT | https://github.com/expo/expo (paket `expo-status-bar`) |
+| react-native-safe-area-context | 4.12.0 | MIT | https://github.com/th3rdwave/react-native-safe-area-context |
+
+## Pustaka pengembangan (devDependencies)
+
+| Pustaka | Versi | Lisensi | Sumber |
+| --- | --- | --- | --- |
+| typescript | ~5.3.3 | Apache-2.0 | https://github.com/microsoft/TypeScript |
+| @babel/core | ^7.25.2 | MIT | https://github.com/babel/babel |
+| @types/react | ~18.3.12 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
+| @types/react-native | ^0.73.0 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
+| babel-preset-expo (dibawa oleh `expo`) | — | MIT | https://github.com/expo/expo |
+
+## Perkakas build & CI
+
+| Perkakas | Lisensi | Sumber |
+| --- | --- | --- |
+| Node.js 20+ | MIT | https://github.com/nodejs/node |
+| EAS Build / EAS CLI (opsional, untuk build APK) | MIT (CLI sumber terbuka) | https://github.com/expo/eas-cli |
+| GitHub Actions (`actions/checkout@v4`, `actions/setup-node@v4`) | MIT | https://github.com/actions/checkout, https://github.com/actions/setup-node |
+
+## Ikon, font, dan aset
+
+- **Ikon aplikasi & tab bar:** tidak memakai file ikon proprietary.
+  Ikon di aplikasi adalah **karakter emoji Unicode** (misalnya 🦉, 🏠, ✅)
+  yang dirender oleh font emoji sistem HP — bukan aset yang dibundel.
+- **Maskot Mister Owl:** di aplikasi v1 direpresentasikan dengan emoji
+  🦉 dan bentuk geometris sederhana. Logo burung hantu di landing page
+  adalah karya asli yang dibuat untuk proyek Zeitplan (bukan salinan
+  dari aset berlisensi tertutup).
+- **Font:** aplikasi tidak membundel font apa pun — memakai font sistem
+  HP (San Francisco di iOS, Roboto di Android). Script pembuat aset
+  (`scripts/generate-assets.py`) memakai **DejaVu Sans Bold** bila
+  tersedia — font bebas dengan lisensi yang mengizinkan distribusi
+  ulang (berbasis Bitstream Vera, lisensi bebas) — atau font default
+  Pillow bila tidak tersedia.
+- **Pillow** (dipakai hanya oleh `scripts/generate-assets.py`, bukan
+  oleh aplikasi): lisensi HPND (sumber terbuka),
+  https://github.com/python-pillow/Pillow
+- **Model / machine learning:** tidak ada model yang dipakai.
+
+## Data contoh
+
+Data contoh di `src/data/sampleData.ts` (agenda, tugas, catatan contoh)
+adalah **karya asli yang ditulis khusus untuk proyek ini** dan ikut
+berlisensi MIT bersama kode lainnya. Data contoh tidak diambil dari
+dataset proprietary mana pun.
+
+## Yang sengaja TIDAK dipakai (dan kenapa)
+
+- `@expo/vector-icons` — **dihapus dari `package.json`** karena tidak
+  dipakai di kode. Pustaka ini membundel banyak set ikon dengan lisensi
+  campuran (sebagian CC-BY, Apache, OFL) yang butuh atribusi per set;
+  karena aplikasi hanya memakai emoji sistem, pustaka ini tidak
+  diperlukan.
+- Tidak ada Google Play Services proprietary, SDK iklan, atau pelacak
+  pihak ketiga di v1.
+
+## Cara memperbarui daftar ini
+
+Saat menambah dependensi baru, pastikan lisensinya sumber terbuka
+(MIT / Apache-2.0 / BSD / ISC / OFL / CC-BY dan sejenisnya) dan tambahkan
+barisnya di tabel di atas beserta sumbernya. Jangan menambah dependensi
+berlisensi proprietary / tertutup.
