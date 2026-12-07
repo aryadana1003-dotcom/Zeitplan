@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { ZeitplanProvider } from './src/lib/store';
-import { BG, BLUE, MUTED, NAVY, OwlAvatar, YELLOW } from './src/components/ui';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ZeitplanProvider, useTheme } from './src/lib/store';
+import { BLUE, OwlAvatar, YELLOW } from './src/components/ui';
+import { MaterialIcon, TabIcon } from './src/components/icons';
+import type { TabKey } from './src/components/icons';
 import TodayScreen from './src/screens/TodayScreen';
 import ScheduleScreen from './src/screens/ScheduleScreen';
 import TasksScreen from './src/screens/TasksScreen';
@@ -10,31 +13,43 @@ import NotesScreen from './src/screens/NotesScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import { formatDateLong, todayKey } from './src/lib/dates';
 
-type Tab = 'today' | 'schedule' | 'tasks' | 'notes' | 'profile';
-
-const TABS: { key: Tab; label: string; emoji: string }[] = [
-  { key: 'today', label: 'Hari Ini', emoji: '🏠' },
-  { key: 'schedule', label: 'Jadwal', emoji: '🗓️' },
-  { key: 'tasks', label: 'Tugas', emoji: '✅' },
-  { key: 'notes', label: 'Catatan', emoji: '📝' },
-  { key: 'profile', label: 'Profil', emoji: '👤' },
+const TABS: { key: TabKey; label: string }[] = [
+  { key: 'today', label: 'Hari Ini' },
+  { key: 'schedule', label: 'Jadwal' },
+  { key: 'tasks', label: 'Tugas' },
+  { key: 'notes', label: 'Catatan' },
+  { key: 'profile', label: 'Profil' },
 ];
 
 function Shell() {
-  const [tab, setTab] = useState<Tab>('today');
+  const [tab, setTab] = useState<TabKey>('today');
+  const insets = useSafeAreaInsets();
+  const { theme, isDark } = useTheme();
 
   return (
-    <SafeAreaView style={styles.root}>
-      <StatusBar style="dark" />
-      <View style={styles.header}>
+    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <View
+        style={[
+          styles.header,
+          { paddingTop: insets.top + 12, paddingBottom: 8 },
+        ]}>
         <OwlAvatar size={40} />
         <View style={{ flex: 1, marginLeft: 10 }}>
-          <Text style={styles.headerTitle}>Zeitplan</Text>
-          <Text style={styles.headerDate}>{formatDateLong(todayKey())}</Text>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>Zeitplan</Text>
+          <Text style={[styles.headerDate, { color: theme.muted }]}>
+            {formatDateLong(todayKey())}
+          </Text>
         </View>
         <View style={styles.headerBadge}>
           <Text style={styles.headerBadgeText}>v1.0.0</Text>
         </View>
+        <TouchableOpacity
+          style={[styles.settingsButton, { backgroundColor: theme.card, borderColor: theme.border }]}
+          onPress={() => setTab('profile')}
+          accessibilityLabel="Buka pengaturan">
+          <MaterialIcon name="settings" size={22} color={theme.muted} />
+        </TouchableOpacity>
       </View>
 
       <View style={styles.content}>
@@ -45,70 +60,111 @@ function Shell() {
         {tab === 'profile' ? <ProfileScreen /> : null}
       </View>
 
-      <View style={styles.tabBar}>
-        {TABS.map((t) => {
-          const active = tab === t.key;
-          return (
-            <TouchableOpacity
-              key={t.key}
-              style={styles.tabButton}
-              onPress={() => setTab(t.key)}>
-              <Text style={styles.tabEmoji}>{t.emoji}</Text>
-              <Text style={[styles.tabLabel, active ? styles.tabLabelActive : undefined]}>
-                {t.label}
-              </Text>
-              {active ? <View style={styles.tabDot} /> : null}
-            </TouchableOpacity>
-          );
-        })}
+      <View
+        style={[
+          styles.tabBarWrap,
+          { paddingBottom: insets.bottom + 10 },
+        ]}>
+        <View
+          style={[
+            styles.tabBar,
+            {
+              backgroundColor: theme.tabBar,
+              borderColor: theme.border,
+              shadowColor: theme.shadow,
+            },
+          ]}>
+          {TABS.map((t) => {
+            const active = tab === t.key;
+            return (
+              <TouchableOpacity
+                key={t.key}
+                style={[
+                  styles.tabButton,
+                  active ? styles.tabButtonActive : undefined,
+                ]}
+                onPress={() => setTab(t.key)}
+                accessibilityLabel={t.label}
+                accessibilityState={{ selected: active }}>
+                <TabIcon
+                  tab={t.key}
+                  size={22}
+                  color={active ? '#fff' : theme.inactive}
+                />
+                {active ? (
+                  <Text style={styles.tabLabelActive}>{t.label}</Text>
+                ) : null}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 export default function App() {
   return (
-    <ZeitplanProvider>
-      <Shell />
-    </ZeitplanProvider>
+    <SafeAreaProvider>
+      <ZeitplanProvider>
+        <Shell />
+      </ZeitplanProvider>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { backgroundColor: BG, flex: 1 },
+  root: { flex: 1 },
   header: {
     alignItems: 'center',
     flexDirection: 'row',
     paddingHorizontal: 16,
-    paddingVertical: 10,
   },
-  headerTitle: { color: NAVY, fontSize: 20, fontWeight: '800' },
-  headerDate: { color: MUTED, fontSize: 12 },
+  headerTitle: { fontSize: 20, fontWeight: '800' },
+  headerDate: { fontSize: 12 },
   headerBadge: {
     backgroundColor: YELLOW,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  headerBadgeText: { color: NAVY, fontSize: 11, fontWeight: '800' },
+  headerBadgeText: { color: '#0F1E3D', fontSize: 11, fontWeight: '800' },
+  settingsButton: {
+    alignItems: 'center',
+    borderRadius: 999,
+    borderWidth: 1,
+    height: 40,
+    justifyContent: 'center',
+    marginLeft: 8,
+    width: 40,
+  },
   content: { flex: 1 },
+  tabBarWrap: {
+    backgroundColor: 'transparent',
+    paddingHorizontal: 16,
+    paddingTop: 6,
+  },
   tabBar: {
-    backgroundColor: '#fff',
-    borderTopColor: '#E2E8F0',
-    borderTopWidth: 1,
+    alignItems: 'center',
+    borderRadius: 26,
+    borderWidth: 1,
+    elevation: 8,
     flexDirection: 'row',
-    paddingBottom: 8,
-    paddingTop: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
+    shadowOffset: { height: 4, width: 0 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
   },
-  tabButton: { alignItems: 'center', flex: 1 },
-  tabEmoji: { fontSize: 20 },
-  tabLabel: { color: MUTED, fontSize: 11, fontWeight: '600', marginTop: 2 },
-  tabLabelActive: { color: BLUE },
-  tabDot: {
-    backgroundColor: BLUE,
-    borderRadius: 3,
-    height: 5,
-    marginTop: 3,
-    width: 5,
+  tabButton: {
+    alignItems: 'center',
+    borderRadius: 20,
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+    justifyContent: 'center',
+    paddingVertical: 9,
   },
+  tabButtonActive: { backgroundColor: BLUE, flex: 1.6, paddingHorizontal: 10 },
+  tabLabelActive: { color: '#fff', fontSize: 12, fontWeight: '700' },
 });
