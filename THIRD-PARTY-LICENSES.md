@@ -11,6 +11,10 @@ model, atau data proprietary / berlisensi tertutup di repo ini.
 | --- | --- | --- | --- |
 | expo | ^58.0.0 | MIT | https://github.com/expo/expo |
 | expo-asset | ~58.0.21 | MIT | https://github.com/expo/expo (paket `expo-asset`) |
+| lucide-react-native | ^1.88.0 | ISC | https://github.com/lucide-icons/lucide (paket `lucide-react-native`) |
+| react-native-svg | ^15.16.2 | MIT | https://github.com/software-mansion/react-native-svg |
+| @expo/vector-icons | ^15.1.1 | MIT | https://github.com/expo/expo (paket `@expo/vector-icons`) |
+| Material Icons (ikon dari `@expo/vector-icons`) | — | Apache-2.0 | https://github.com/google/material-design-icons |
 | react | 19.3.0 | MIT | https://github.com/facebook/react |
 | react-native | 0.88.1 | MIT | https://github.com/facebook/react-native |
 | @react-native-async-storage/async-storage | 2.2.0 | MIT | https://github.com/react-native-async-storage/async-storage |
@@ -37,9 +41,14 @@ model, atau data proprietary / berlisensi tertutup di repo ini.
 
 ## Ikon, font, dan aset
 
-- **Ikon aplikasi & tab bar:** tidak memakai file ikon proprietary.
-  Ikon di aplikasi adalah **karakter emoji Unicode** (misalnya 🦉, 🏠, ✅)
-  yang dirender oleh font emoji sistem HP — bukan aset yang dibundel.
+- **Ikon aplikasi & tab bar:** ikon vektor dari **lucide-react-native**
+  (lisensi ISC) sebagai set utama — Home, CalendarDays, ListChecks,
+  NotebookPen, User, Flame, Sun, Moon, Monitor, Plus, Trash2, Search,
+  Bell, Check, dan lain-lain — dan **MaterialIcons dari
+  `@expo/vector-icons`** (ikon Material Icons berlisensi Apache-2.0,
+  paket `@expo/vector-icons` berlisensi MIT) untuk tombol pengaturan dan
+  ikon pengingat. `react-native-svg` (MIT) dipakai sebagai peer
+  dependency lucide. Tidak ada ikon proprietary yang dibundel.
 - **Maskot Mister Owl:** di aplikasi v1 direpresentasikan dengan emoji
   🦉 dan bentuk geometris sederhana. Logo burung hantu di landing page
   adalah karya asli yang dibuat untuk proyek Zeitplan (bukan salinan
