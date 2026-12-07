@@ -4,7 +4,7 @@ import { captureRef } from 'react-native-view-shot';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { Flame, Share2 } from 'lucide-react-native';
-import { useZeitplan } from '../lib/store';
+import { useTheme, useZeitplan } from '../lib/store';
 import { CenteredModal, FONT, PrimaryButton } from './ui';
 
 /**
@@ -39,8 +39,11 @@ export function nextMilestone(streak: number): number | null {
  * sistem "pemulihan"/beku streak, jadi statistik ketiga memakai jumlah
  * tugas selesai yang nyata).
  *
- * Kartu statistik sengaja berlatar GELAP di kedua tema, mengikuti gambar
- * referensi, supaya hasil bagikannya juga terlihat sama.
+ * Kartu statistik mengikuti TEMA APLIKASI (revisi 2026-12-08):
+ * mode gelap → kartu navy solid seperti kartu lain di aplikasi, mode
+ * terang → kartu putih. Api dan progress bar tetap oranye (identitas
+ * streak), tombol tetap gradasi biru aplikasi. Hasil tangkapan gambar
+ * untuk dibagikan ikut mengikuti tema, bukan lagi selalu hitam.
  */
 export default function StreakStatsModal({
   visible,
@@ -51,6 +54,7 @@ export default function StreakStatsModal({
 }) {
   const { streak, longestStreak, totalActiveDays, state, showStreakOnHome, setShowStreakOnHome } =
     useZeitplan();
+  const { theme, isDark } = useTheme();
   const shotRef = useRef<any>(null);
   const [busy, setBusy] = useState(false);
 
@@ -121,49 +125,55 @@ export default function StreakStatsModal({
 
   return (
     <CenteredModal visible={visible} onClose={onClose}>
-      {/* Kartu yang ditangkap sebagai gambar: latar gelap seperti referensi. */}
-      <View ref={shotRef} collapsable={false} style={styles.card}>
+      {/* Kartu yang ditangkap sebagai gambar: mengikuti tema aplikasi. */}
+      <View
+        ref={shotRef}
+        collapsable={false}
+        style={[
+          styles.card,
+          { backgroundColor: theme.card, borderColor: theme.glassBorder },
+        ]}>
         <View style={styles.topRow}>
           <View style={styles.flameWrap}>
             <Flame size={96} color="#F97316" fill="#F97316" />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.level}>{streakLevel(streak)}</Text>
-            <Text style={styles.bigNumber}>{streak}</Text>
-            <Text style={styles.daysLabel}>hari berturut-turut</Text>
+            <Text style={[styles.level, { color: theme.muted }]}>{streakLevel(streak)}</Text>
+            <Text style={[styles.bigNumber, { color: theme.text }]}>{streak}</Text>
+            <Text style={[styles.daysLabel, { color: theme.muted }]}>hari berturut-turut</Text>
           </View>
         </View>
 
-        <Text style={styles.milestoneLine}>
+        <Text style={[styles.milestoneLine, { color: theme.text }]}>
           {next === null
             ? `${streakLevel(streak)} · sudah di puncak`
             : `${nextLevel} · ${daysLeft} hari lagi`}
         </Text>
-        <View style={styles.progressBar}>
+        <View style={[styles.progressBar, { backgroundColor: theme.track }]}>
           <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%` }]} />
         </View>
 
-        <View style={styles.statsRow}>
+        <View style={[styles.statsRow, { backgroundColor: theme.chipBg }]}>
           <View style={styles.stat}>
-            <Text style={styles.statNumber}>{longestStreak}</Text>
-            <Text style={styles.statLabel}>Terpanjang</Text>
+            <Text style={[styles.statNumber, { color: theme.text }]}>{longestStreak}</Text>
+            <Text style={[styles.statLabel, { color: theme.muted }]}>Terpanjang</Text>
           </View>
           <View style={styles.stat}>
-            <Text style={styles.statNumber}>{totalActiveDays}</Text>
-            <Text style={styles.statLabel}>Total hari</Text>
+            <Text style={[styles.statNumber, { color: theme.text }]}>{totalActiveDays}</Text>
+            <Text style={[styles.statLabel, { color: theme.muted }]}>Total hari</Text>
           </View>
           <View style={styles.stat}>
-            <Text style={styles.statNumber}>{doneCount}</Text>
-            <Text style={styles.statLabel}>Tugas selesai</Text>
+            <Text style={[styles.statNumber, { color: theme.text }]}>{doneCount}</Text>
+            <Text style={[styles.statLabel, { color: theme.muted }]}>Tugas selesai</Text>
           </View>
         </View>
 
         <View style={styles.toggleRow}>
-          <Text style={styles.toggleLabel}>Streak di Beranda</Text>
+          <Text style={[styles.toggleLabel, { color: theme.text }]}>Streak di Beranda</Text>
           <Switch
             value={showStreakOnHome}
             onValueChange={setShowStreakOnHome}
-            trackColor={{ false: '#4B5563', true: '#1951fc' }}
+            trackColor={{ false: isDark ? '#4B5563' : '#CBD5E1', true: '#1951fc' }}
             thumbColor="#FFFFFF"
           />
         </View>
@@ -182,7 +192,7 @@ export default function StreakStatsModal({
         onPress={saveImage}
         disabled={busy}
         accessibilityLabel="Simpan gambar streak ke galeri">
-        <Text style={styles.saveLinkText}>Simpan ke galeri</Text>
+        <Text style={[styles.saveLinkText, { color: theme.accent }]}>Simpan ke galeri</Text>
       </TouchableOpacity>
     </CenteredModal>
   );
@@ -190,25 +200,26 @@ export default function StreakStatsModal({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#1B1B20',
     borderRadius: 24,
+    borderWidth: 1,
     padding: 20,
   },
   topRow: { alignItems: 'center', flexDirection: 'row', gap: 16 },
   flameWrap: {
     alignItems: 'center',
+    // Lingkaran cokelat gelap di balik api dipertahankan di kedua tema:
+    // api oranye tetap terbaca dan menjadi identitas streak.
     backgroundColor: '#3A1F0D',
     borderRadius: 999,
     height: 128,
     justifyContent: 'center',
     width: 128,
   },
-  level: { color: '#9CA3AF', fontFamily: FONT.bold, fontSize: 16 },
-  bigNumber: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 56, lineHeight: 62 },
-  daysLabel: { color: '#9CA3AF', fontFamily: FONT.regular, fontSize: 14 },
-  milestoneLine: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 16, marginTop: 18 },
+  level: { fontFamily: FONT.bold, fontSize: 16 },
+  bigNumber: { fontFamily: FONT.bold, fontSize: 56, lineHeight: 62 },
+  daysLabel: { fontFamily: FONT.regular, fontSize: 14 },
+  milestoneLine: { fontFamily: FONT.bold, fontSize: 16, marginTop: 18 },
   progressBar: {
-    backgroundColor: '#3F3F46',
     borderRadius: 999,
     height: 10,
     marginTop: 10,
@@ -216,22 +227,21 @@ const styles = StyleSheet.create({
   },
   progressFill: { backgroundColor: '#F59E0B', height: 10 },
   statsRow: {
-    backgroundColor: '#26262C',
     borderRadius: 16,
     flexDirection: 'row',
     marginTop: 16,
     paddingVertical: 14,
   },
   stat: { alignItems: 'center', flex: 1 },
-  statNumber: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 22 },
-  statLabel: { color: '#9CA3AF', fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
+  statNumber: { fontFamily: FONT.bold, fontSize: 22 },
+  statLabel: { fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
   toggleRow: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginTop: 18,
   },
-  toggleLabel: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 16 },
+  toggleLabel: { fontFamily: FONT.bold, fontSize: 16 },
   saveLink: { alignItems: 'center', paddingVertical: 12 },
-  saveLinkText: { color: '#8FB0FF', fontFamily: FONT.bold, fontSize: 14 },
+  saveLinkText: { fontFamily: FONT.bold, fontSize: 14 },
 });
