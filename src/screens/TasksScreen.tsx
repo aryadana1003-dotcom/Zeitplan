@@ -13,6 +13,7 @@ import { deadlineLabel } from '../lib/reminders';
 import { addDaysKey, formatDateShort, todayKey } from '../lib/dates';
 import type { Category, Priority, TaskItem } from '../types';
 import {
+  FONT,
   BLUE,
   Card,
   CategoryChip,
@@ -308,7 +309,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  filterText: { fontWeight: '700' },
+  filterText: { fontFamily: FONT.bold },
   form: { marginTop: 14 },
   input: {
     borderRadius: 10,
@@ -323,19 +324,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  miniText: { fontSize: 12, fontWeight: '700' },
+  miniText: { fontSize: 12, fontFamily: FONT.bold },
   taskCard: { marginTop: 12, padding: 14 },
   taskRow: { alignItems: 'flex-start', flexDirection: 'row' },
-  taskTitle: { fontSize: 15, fontWeight: '700' },
+  taskTitle: { fontSize: 15, fontFamily: FONT.bold },
   taskDone: { textDecorationLine: 'line-through' },
-  taskMeta: { fontSize: 12, marginTop: 2 },
+  taskMeta: { fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
   badgeRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   editButton: { alignItems: 'center', flexDirection: 'row', gap: 3, paddingHorizontal: 4 },
-  edit: { color: BLUE, fontSize: 13, fontWeight: '700' },
+  edit: { color: BLUE, fontSize: 13, fontFamily: FONT.bold },
   checklist: { borderTopWidth: 1, marginTop: 12, paddingTop: 8 },
   subtask: { alignItems: 'center', flexDirection: 'row', paddingVertical: 4 },
-  subtaskLabel: { fontSize: 13, marginLeft: 2 },
-  subtaskCount: { fontSize: 11, marginTop: 4 },
+  subtaskLabel: { fontFamily: FONT.regular, fontSize: 13, marginLeft: 2 },
+  subtaskCount: { fontFamily: FONT.regular, fontSize: 11, marginTop: 4 },
   subtaskAdd: { alignItems: 'center', flexDirection: 'row', gap: 8, marginTop: 10 },
   subtaskInput: { flex: 1, marginBottom: 0 },
   subtaskButton: {
@@ -344,7 +345,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  subtaskButtonText: { color: '#fff', fontWeight: '700' },
+  subtaskButtonText: { color: '#fff', fontFamily: FONT.bold },
   deleteButton: { alignItems: 'center', flexDirection: 'row', gap: 4, marginTop: 12 },
-  deleteText: { fontSize: 12, fontWeight: '700' },
+  deleteText: { fontSize: 12, fontFamily: FONT.bold },
 });
