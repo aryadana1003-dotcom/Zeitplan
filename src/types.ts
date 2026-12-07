@@ -106,6 +106,60 @@ export interface NoteItem {
    * Sampah dibersihkan otomatis setelah 30 hari.
    */
   deletedAt?: string | null;
+  /**
+   * Isi catatan sebagai urutan BLOK (revisi 2026-12-08): teks dan gambar
+   * menyatu dalam satu urutan sehingga gambar bisa dipindah posisinya
+   * dengan drag & drop di editor. Catatan lama tanpa `blocks` tetap
+   * jalan — `noteBlocks()` menurunkannya dari `body` + `photos`.
+   */
+  blocks?: NoteBlock[];
+}
+
+/** Satu blok isi catatan: paragraf teks atau satu gambar. */
+export type NoteBlock =
+  | { id: string; type: 'text'; text: string }
+  | { id: string; type: 'image'; uri: string };
+
+/** ID unik untuk blok catatan (lebih pendek dari uid() store). */
+export function noteBlockId(): string {
+  return `b-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/**
+ * Urutan blok sebuah catatan. Bila catatan sudah punya `blocks`, pakai
+ * itu; bila belum (catatan lama), migrasikan otomatis: seluruh `body`
+ * jadi satu blok teks, lalu tiap foto di `photos` jadi blok gambar di
+ * akhir. Tidak pernah mengubah data tersimpan — hanya turunan tampilan.
+ */
+export function noteBlocks(note: NoteItem): NoteBlock[] {
+  if (note.blocks && note.blocks.length > 0) return note.blocks;
+  const blocks: NoteBlock[] = [];
+  if (note.body.trim() !== '') {
+    blocks.push({ id: noteBlockId(), type: 'text', text: note.body });
+  }
+  (note.photos ?? []).forEach((uri) => {
+    blocks.push({ id: noteBlockId(), type: 'image', uri });
+  });
+  if (blocks.length === 0) {
+    blocks.push({ id: noteBlockId(), type: 'text', text: '' });
+  }
+  return blocks;
+}
+
+/** Gabungan teks semua blok teks (dipakai pencarian & cuplikan). */
+export function blocksToBody(blocks: NoteBlock[]): string {
+  return blocks
+    .filter((b): b is Extract<NoteBlock, { type: 'text' }> => b.type === 'text')
+    .map((b) => b.text)
+    .filter((t) => t.trim() !== '')
+    .join('\n\n');
+}
+
+/** URI semua blok gambar (dipakai thumbnail & field `photos`). */
+export function blocksToPhotos(blocks: NoteBlock[]): string[] {
+  return blocks
+    .filter((b): b is Extract<NoteBlock, { type: 'image' }> => b.type === 'image')
+    .map((b) => b.uri);
 }
 
 export interface ZeitplanState {
@@ -116,6 +170,12 @@ export interface ZeitplanState {
   /** Daftar tanggal "YYYY-MM-DD" di mana >= 1 tugas selesai */
   completedDates: string[];
   seededAt: string | null;
+  /**
+   * false = kartu streak disembunyikan dari layar Hari Ini (diatur lewat
+   * toggle "Streak di Beranda" di pop-up statistik streak). undefined
+   * dianggap true (perilaku lama).
+   */
+  showStreakOnHome?: boolean;
 }
 
 /**
