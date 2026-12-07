@@ -15,7 +15,7 @@ export default function SharingScreen({ onBack }: { onBack: () => void }) {
   const { theme } = useTheme();
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+    <View style={styles.root}>
       <SubPageHeader title="Berbagi jadwal" onBack={onBack} />
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
         <Card style={styles.card}>
