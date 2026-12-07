@@ -21,7 +21,7 @@ export default function AccountScreen({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+    <View style={styles.root}>
       <SubPageHeader title="Akun & Sinkronisasi" onBack={onBack} />
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
         <Card style={styles.accountCard}>
