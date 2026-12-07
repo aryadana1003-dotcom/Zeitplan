@@ -24,7 +24,7 @@ import {
   User,
 } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
-import { BLUE, Card, FONT, ModalSheet, PrimaryButton, ProfilePhoto, SectionTitle } from '../components/ui';
+import { BLUE, Card, FONT, CenteredModal, PrimaryButton, ProfilePhoto, SectionTitle } from '../components/ui';
 
 export type ProfilePage = 'theme' | 'account' | 'sharing' | 'storage' | 'settings' | 'about';
 
@@ -156,7 +156,7 @@ export default function ProfileScreen({ onOpenPage }: { onOpenPage: (page: Profi
       <View style={{ height: 24 }} />
 
       {/* Pop-up ganti username (maks. 1x seminggu) */}
-      <ModalSheet visible={nameModal} onClose={() => setNameModal(false)}>
+      <CenteredModal visible={nameModal} onClose={() => setNameModal(false)}>
         <Text style={[styles.modalTitle, { color: theme.text }]}>Ubah username</Text>
         <Text style={[styles.modalSub, { color: theme.muted }]}>
           Username hanya bisa diganti 1x seminggu.
@@ -173,7 +173,7 @@ export default function ProfileScreen({ onOpenPage }: { onOpenPage: (page: Profi
           autoCapitalize="none"
         />
         <PrimaryButton label="Simpan username" onPress={saveName} />
-      </ModalSheet>
+      </CenteredModal>
     </ScrollView>
   );
 }
