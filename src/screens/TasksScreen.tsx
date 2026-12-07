@@ -34,6 +34,7 @@ const PRIORITY_WEIGHT: Record<Priority, number> = { tinggi: 0, sedang: 1, rendah
 
 export default function TasksScreen({
   filterRequest,
+  onFilterRequestConsumed,
 }: {
   /**
    * Permintaan filter dari luar (mis. kartu "tugas selesai" di Profil
@@ -41,8 +42,17 @@ export default function TasksScreen({
    * permintaan supaya permintaan yang sama berulang tetap diterapkan.
    * Filter yang diubah manual oleh user di layar ini TIDAK ditimpa
    * selama tidak ada permintaan baru.
+   *
+   * PENTING (bug 2026-12-08): permintaan HARUS dikonsumsi SEKALI lalu
+   * dibersihkan lewat `onFilterRequestConsumed`. Layar ini di-unmount
+   * tiap kali tab ditinggal dan di-mount ulang tiap kali tab dibuka;
+   * bila permintaan tidak dibersihkan, useEffect di bawah menerapkan
+   * filter 'selesai' yang sudah basi di SETIAP pembukaan layar Tugas.
    */
   filterRequest?: { filter: Filter; nonce: number } | null;
+  /** Dipanggil setelah permintaan filter diterapkan, supaya Shell
+      membersihkannya dan kunjungan berikutnya kembali ke 'semua'. */
+  onFilterRequestConsumed?: () => void;
 }) {
   const { state, toggleTask, addTask, updateTask, deleteTask, toggleSubtask, addSubtask } =
     useZeitplan();
@@ -50,8 +60,13 @@ export default function TasksScreen({
   const [filter, setFilter] = useState<Filter>('semua');
 
   useEffect(() => {
-    if (filterRequest) setFilter(filterRequest.filter);
-  }, [filterRequest]);
+    if (filterRequest) {
+      setFilter(filterRequest.filter);
+      // Konsumsi sekali lalu bersihkan — jangan biarkan permintaan basi
+      // diterapkan lagi saat layar di-mount ulang.
+      onFilterRequestConsumed?.();
+    }
+  }, [filterRequest, onFilterRequestConsumed]);
   const [query, setQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -90,8 +105,9 @@ export default function TasksScreen({
         if (p !== 0) return p;
         return a.time < b.time ? -1 : 1;
       }
-      const d = a.deadline + a.time < b.deadline + b.time ? -1 : 1;
-      return d;
+      const ka = a.deadline + a.time;
+      const kb = b.deadline + b.time;
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
     });
     if (filter === 'belum') return list.filter((t) => !t.done);
     if (filter === 'selesai') return list.filter((t) => t.done);
@@ -110,7 +126,10 @@ export default function TasksScreen({
   };
 
   const submitTask = () => {
-    if (!title.trim()) return;
+    if (!title.trim()) {
+      Alert.alert('Judul belum diisi', 'Isi dulu judul tugasnya.');
+      return;
+    }
     const checklist: Subtask[] = subtasks.map((label, i) => ({
       id: `new-${Date.now()}-${i}`,
       label,
