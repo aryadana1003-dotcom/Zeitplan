@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import * as Notifications from 'expo-notifications';
+import { requestNotificationPermission } from '../lib/notifications';
 import { Bell, BellRing, ChevronRight, LayoutGrid } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
 import { BLUE, Card, FONT, SubPageHeader } from '../components/ui';
@@ -20,11 +20,18 @@ export default function SettingsScreen({
   const requestNotif = async () => {
     setChecking(true);
     try {
-      const res = await Notifications.requestPermissionsAsync();
-      setNotifPrompted(res.status === 'granted');
+      const status = await requestNotificationPermission();
+      if (status === 'unavailable') {
+        Alert.alert(
+          'Notifikasi',
+          'Izin notifikasi tidak tersedia di perangkat ini (misalnya saat dijalankan lewat Expo Go). Coba lagi di APK hasil build.',
+        );
+        return;
+      }
+      setNotifPrompted(status === 'granted');
       Alert.alert(
         'Notifikasi',
-        res.status === 'granted'
+        status === 'granted'
           ? 'Notifikasi diaktifkan. Zeitplan bisa mengingatkan jadwal dan tugasmu.'
           : 'Izin notifikasi belum diberikan. Kamu bisa mengaktifkannya dari Pengaturan HP.',
       );
