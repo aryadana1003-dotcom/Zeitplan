@@ -23,6 +23,12 @@ model, atau data proprietary / berlisensi tertutup di repo ini.
 | expo-font | ~58.0.12 | MIT | https://github.com/expo/expo (paket `expo-font`) |
 | @expo-google-fonts/plus-jakarta-sans | ^0.4.2 | MIT (paket); font OFL-1.1 | https://github.com/google/fonts |
 | Plus Jakarta Sans (font, dipakai lewat paket di atas) | — | OFL-1.1 | https://github.com/google/fonts |
+| expo-auth-session | ^58.0.20 | MIT | https://github.com/expo/expo (paket `expo-auth-session`) |
+| expo-web-browser | ^58.1.0 | MIT | https://github.com/expo/expo (paket `expo-web-browser`) |
+| expo-notifications | ^58.1.11 | MIT | https://github.com/expo/expo (paket `expo-notifications`) |
+| expo-image-picker | ^58.0.10 | MIT | https://github.com/expo/expo (paket `expo-image-picker`) |
+| @react-native-community/datetimepicker | ^9.3.0 | MIT | https://github.com/react-native-datetimepicker/datetimepicker |
+| expo-clipboard | ^58.0.4 | MIT | https://github.com/expo/expo (paket `expo-clipboard`) |
 
 ## Pustaka pengembangan (devDependencies)
 
@@ -52,10 +58,11 @@ model, atau data proprietary / berlisensi tertutup di repo ini.
   paket `@expo/vector-icons` berlisensi MIT) untuk tombol pengaturan dan
   ikon pengingat. `react-native-svg` (MIT) dipakai sebagai peer
   dependency lucide. Tidak ada ikon proprietary yang dibundel.
-- **Maskot Mister Owl:** di aplikasi v1 direpresentasikan dengan emoji
-  🦉 dan bentuk geometris sederhana. Logo burung hantu di landing page
-  adalah karya asli yang dibuat untuk proyek Zeitplan (bukan salinan
-  dari aset berlisensi tertutup).
+- **Maskot Mister Owl:** sejak v2, maskot ditampilkan dengan gambar asli
+  `assets/adaptive-icon.png` (PNG transparan, karya asli untuk proyek
+  Zeitplan) lewat komponen `Image`, bukan lagi emoji 🦉. Logo burung hantu
+  di landing page juga karya asli untuk proyek ini (bukan salinan dari
+  aset berlisensi tertutup).
 - **Font:** font utama aplikasi adalah **Plus Jakarta Sans** (lisensi
   OFL-1.1, sumber: Google Fonts — https://github.com/google/fonts),
   dimuat lewat `expo-font` (MIT) dan paket `@expo-google-fonts/plus-jakarta-sans`
