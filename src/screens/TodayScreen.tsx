@@ -17,14 +17,14 @@ import {
   CategoryChip,
   CheckBox,
   EmptyState,
-  OwlAvatar,
   PriorityBadge,
+  ProfilePhoto,
   SectionTitle,
   YELLOW,
 } from '../components/ui';
 
 export default function TodayScreen() {
-  const { state, streak, toggleTask } = useZeitplan();
+  const { state, streak, toggleTask, account } = useZeitplan();
   const { theme } = useTheme();
   const today = todayKey();
   const weekday = todayWeekday();
@@ -49,7 +49,7 @@ export default function TodayScreen() {
   return (
     <ScrollView style={styles.root} showsVerticalScrollIndicator={false}>
       <View style={styles.greeting}>
-        <OwlAvatar size={56} />
+        <ProfilePhoto photoUri={account?.photoUri} size={56} />
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={[styles.date, { color: theme.muted }]}>{formatDateLong(today)}</Text>
           <Text style={[styles.halo, { color: theme.text }]}>Halo, {state.userName}</Text>
