@@ -35,6 +35,7 @@ model, atau data proprietary / berlisensi tertutup di repo ini.
 | expo-sharing | ~58.0.24 | MIT | https://github.com/expo/expo (paket `expo-sharing`) |
 | expo-file-system | ~58.0.16 | MIT | https://github.com/expo/expo (paket `expo-file-system`) |
 | react-native-view-shot | ^6.4.0 | MIT | https://github.com/gre/react-native-view-shot |
+| expo-image-manipulator | ^58.0.16 | MIT | https://github.com/expo/expo (paket `expo-image-manipulator`) |
 
 ## Pustaka pengembangan (devDependencies)
 
