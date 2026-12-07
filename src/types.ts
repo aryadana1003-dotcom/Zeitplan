@@ -89,6 +89,15 @@ export interface TaskItem {
   done: boolean;
   checklist: Subtask[];
   createdAt: string;
+  /**
+   * Tanggal lokal "YYYY-MM-DD" saat tugas ini dicentang selesai.
+   * Dipakai untuk menghitung ulang riwayat streak (completedDates)
+   * saat centang dibatalkan atau tugas selesai dihapus. Tugas yang
+   * sudah selesai sebelum field ini ada (revisi 2026-12-08) tidak
+   * punya completedAt — itu disengaja, lihat aturan aman di
+   * toggleTask/deleteTask di store.tsx.
+   */
+  completedAt?: string;
 }
 
 export interface NoteItem {
