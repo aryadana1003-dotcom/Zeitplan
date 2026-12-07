@@ -1,23 +1,19 @@
 /**
  * Sistem tema Zeitplan: Terang / Gelap / Sistem (mengikuti HP).
  *
- * Sejak revisi desain 2026-12-07, tema Zeitplan adalah LIQUID GLASS
- * glossy dengan gradasi biru ala Auvalys:
+ * Sejak revisi 2026-12-07, efek GLOSSY / LIQUID GLASS DIHAPUS dari
+ * seluruh aplikasi (atas permintaan arya): tidak ada lagi BlurView dan
+ * tidak ada lagi latar semi-transparan/kaca. Semua permukaan memakai
+ * warna SOLID. Yang dipertahankan adalah WARNA & GRADASI biru dari
+ * contoh desain arya:
  *   #03195b (navy pekat) → #0b2cb1 → #1951fc → #3781fc → #cbe9fd
- * Tema Terang = kaca terang (frosted putih/biru muda), tema Gelap = kaca
- * navy gelap glossy. Kartu memakai latar semi-transparan (`card`/`glass`)
- * dengan border terang (`glassBorder`) supaya terasa seperti kaca di atas
- * gradasi latar. Latar utama layar dirender dengan LinearGradient
- * (`gradient`) — lihat komponen `GlassBackground` di components/ui.tsx.
+ * Latar utama layar tetap dirender dengan LinearGradient (`gradient`) —
+ * lihat komponen `AppBackground` di components/ui.tsx. Kartu, pop-up,
+ * dan tab bar memakai warna solid dari tabel di bawah (field `card`,
+ * `glass`, `glassStrong`, `tabBar` — namanya warisan dari era kaca,
+ * isinya kini solid).
  *
- * Catatan ronde perbaikan 2026-12-07: tema terang lama terlihat flat dan
- * pudar — kartu putih 0.66 di atas gradasi nyaris putih terbaca sebagai
- * kotak putih bersarang di dalam kartu, bukan kaca. Karena itu tema
- * terang kini memakai gradasi biru muda yang lebih berani, kartu hampir
- * pekat (0.92) dengan border biru yang JELAS terlihat, supaya kartu
- * terbaca sebagai satu lempeng kaca yang utuh. Tema default aplikasi
- * adalah GELAP (lihat store.tsx), supaya tampilan pertama adalah liquid
- * glass navy glossy seperti referensi.
+ * Tema default aplikasi adalah GELAP (lihat store.tsx).
  */
 
 export type ThemeMode = 'light' | 'dark' | 'system';
@@ -32,13 +28,13 @@ export interface ThemeColors {
   bg: string;
   /** Warna gradasi latar layar, dari atas ke bawah */
   gradient: string[];
-  /** Latar kartu kaca (semi-transparan) */
+  /** Latar kartu (SOLID — bukan lagi kaca semi-transparan) */
   card: string;
-  /** Latar kaca — sama dengan card, untuk komponen kaca */
+  /** Latar permukaan — sama dengan card */
   glass: string;
-  /** Border terang untuk kartu kaca */
+  /** Border untuk kartu & permukaan */
   glassBorder: string;
-  /** Latar kaca yang lebih pekat (untuk pop-up) */
+  /** Latar yang lebih pekat (untuk pop-up) */
   glassStrong: string;
   /** Warna teks utama */
   text: string;
@@ -52,7 +48,7 @@ export interface ThemeColors {
   chipBg: string;
   /** Latar track progress bar */
   track: string;
-  /** Latar bottom tab bar (dipakai sebagai fallback; tab bar memakai BlurView) */
+  /** Latar bottom tab bar (solid; tab bar tidak lagi memakai BlurView) */
   tabBar: string;
   /** Warna ikon tab tidak aktif */
   inactive: string;
@@ -91,17 +87,17 @@ export const FONT = {
 export const LIGHT_THEME: ThemeColors = {
   bg: '#DCEBFE',
   gradient: ['#7fb5f2', '#a5d0f8', '#cbe9fd', '#e2f0fd'],
-  card: 'rgba(255,255,255,0.92)',
-  glass: 'rgba(255,255,255,0.92)',
-  glassBorder: 'rgba(11,44,177,0.30)',
-  glassStrong: 'rgba(255,255,255,0.97)',
+  card: '#FFFFFF',
+  glass: '#FFFFFF',
+  glassBorder: '#B9CBF2',
+  glassStrong: '#FFFFFF',
   text: '#03195b',
   muted: '#4B5E80',
   border: '#9DB9E8',
-  inputBg: 'rgba(255,255,255,0.95)',
-  chipBg: 'rgba(255,255,255,0.85)',
-  track: 'rgba(11,44,177,0.12)',
-  tabBar: 'rgba(255,255,255,0.88)',
+  inputBg: '#FFFFFF',
+  chipBg: '#EAF2FE',
+  track: '#D7E3F7',
+  tabBar: '#FFFFFF',
   inactive: '#5F7099',
   shadow: '#03195b',
   onBlue: '#FFFFFF',
@@ -113,21 +109,21 @@ export const LIGHT_THEME: ThemeColors = {
 export const DARK_THEME: ThemeColors = {
   bg: '#03195b',
   gradient: ['#03195b', '#07246B', '#0b2cb1', '#123FA8'],
-  card: 'rgba(25,81,252,0.20)',
-  glass: 'rgba(25,81,252,0.20)',
-  glassBorder: 'rgba(203,233,253,0.35)',
-  glassStrong: 'rgba(11,44,177,0.72)',
+  card: '#1440B8',
+  glass: '#1440B8',
+  glassBorder: '#3B5FCE',
+  glassStrong: '#0B2CB1',
   text: '#FFFFFF',
   muted: '#A9BEE8',
-  border: 'rgba(203,233,253,0.16)',
-  inputBg: 'rgba(3,25,91,0.55)',
-  chipBg: 'rgba(25,81,252,0.28)',
-  track: 'rgba(203,233,253,0.18)',
-  tabBar: 'rgba(3,25,91,0.72)',
+  border: '#2C4BA0',
+  inputBg: '#0A2378',
+  chipBg: '#1B46C4',
+  track: '#223C8C',
+  tabBar: '#07246B',
   inactive: '#7C8DB0',
   shadow: '#000000',
   onBlue: '#FFFFFF',
-  blueSoft: 'rgba(55,129,252,0.38)',
+  blueSoft: '#1D4ED8',
   danger: '#F87171',
   success: '#4ADE80',
 };
