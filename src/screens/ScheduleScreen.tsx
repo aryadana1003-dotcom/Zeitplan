@@ -7,7 +7,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { CATEGORIES, useZeitplan } from '../lib/store';
+import { CalendarDays, Plus, Trash2 } from 'lucide-react-native';
+import { CATEGORIES, useTheme, useZeitplan } from '../lib/store';
 import { dayNameLong, dayNameShort, pad, timeToMinutes, todayKey, todayWeekday } from '../lib/dates';
 import { CATEGORY_COLORS } from '../types';
 import type { Category } from '../types';
@@ -16,14 +17,13 @@ import {
   Card,
   CategoryChip,
   EmptyState,
-  MUTED,
-  NAVY,
   PrimaryButton,
   SectionTitle,
 } from '../components/ui';
 
 export default function ScheduleScreen() {
   const { state, addAgenda, deleteAgenda } = useZeitplan();
+  const { theme } = useTheme();
   const [selectedDay, setSelectedDay] = useState<number>(todayWeekday());
   const [title, setTitle] = useState('');
   const [start, setStart] = useState('09:00');
@@ -61,6 +61,12 @@ export default function ScheduleScreen() {
     setShowForm(false);
   };
 
+  const inputStyle = {
+    backgroundColor: theme.inputBg,
+    borderColor: theme.border,
+    color: theme.text,
+  };
+
   return (
     <ScrollView style={styles.root} showsVerticalScrollIndicator={false}>
       <SectionTitle title="Jadwal mingguan" subtitle="Pilih hari, lihat agenda, tambah yang baru." />
@@ -68,32 +74,46 @@ export default function ScheduleScreen() {
         {[0, 1, 2, 3, 4, 5, 6].map((d) => (
           <TouchableOpacity
             key={d}
-            style={[styles.dayButton, selectedDay === d ? styles.dayButtonActive : undefined]}
+            style={[
+              styles.dayButton,
+              {
+                backgroundColor: selectedDay === d ? BLUE : theme.card,
+                borderColor: selectedDay === d ? BLUE : theme.border,
+              },
+            ]}
             onPress={() => setSelectedDay(d)}>
-            <Text style={[styles.dayButtonText, selectedDay === d ? styles.dayButtonTextActive : undefined]}>
+            <Text
+              style={[
+                styles.dayButtonText,
+                { color: selectedDay === d ? '#fff' : theme.text },
+              ]}>
               {dayNameShort(d)}
             </Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      <Text style={styles.dayTitle}>{dayNameLong(selectedDay)}</Text>
+      <Text style={[styles.dayTitle, { color: theme.text }]}>{dayNameLong(selectedDay)}</Text>
       {dayAgenda.length === 0 ? (
-        <EmptyState emoji="🗓️" title="Belum ada agenda" subtitle="Tambah agenda untuk hari ini." />
+        <EmptyState
+          icon={<CalendarDays size={40} color={theme.muted} />}
+          title="Belum ada agenda"
+          subtitle="Tambah agenda untuk hari ini."
+        />
       ) : (
         dayAgenda.map((a) => (
           <Card key={a.id} style={[styles.agendaCard, { borderLeftColor: CATEGORY_COLORS[a.category], borderLeftWidth: 4 }]}>
             <View style={styles.agendaRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.agendaTitle}>{a.title}</Text>
-                <Text style={styles.agendaMeta}>
+                <Text style={[styles.agendaTitle, { color: theme.text }]}>{a.title}</Text>
+                <Text style={[styles.agendaMeta, { color: theme.muted }]}>
                   {a.start}–{a.end}
                   {a.location ? ` · ${a.location}` : ''}
                 </Text>
                 <CategoryChip category={a.category} />
               </View>
-              <TouchableOpacity onPress={() => deleteAgenda(a.id)}>
-                <Text style={styles.delete}>✕</Text>
+              <TouchableOpacity onPress={() => deleteAgenda(a.id)} accessibilityLabel="Hapus agenda">
+                <Trash2 size={20} color={theme.danger} />
               </TouchableOpacity>
             </View>
           </Card>
@@ -102,24 +122,25 @@ export default function ScheduleScreen() {
 
       {showForm ? (
         <Card style={styles.form}>
-          <Text style={styles.formTitle}>Tambah agenda — {dayNameLong(selectedDay)}</Text>
+          <Text style={[styles.formTitle, { color: theme.text }]}>Tambah agenda — {dayNameLong(selectedDay)}</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, inputStyle]}
             placeholder="Judul agenda, contoh: Rapat Proyek"
+            placeholderTextColor={theme.muted}
             value={title}
             onChangeText={setTitle}
           />
           <View style={styles.timeRow}>
-            <TextInput style={[styles.input, styles.timeInput]} placeholder="Mulai 09:00" value={start} onChangeText={setStart} />
-            <TextInput style={[styles.input, styles.timeInput]} placeholder="Selesai 10:00" value={end} onChangeText={setEnd} />
+            <TextInput style={[styles.input, styles.timeInput, inputStyle]} placeholder="Mulai 09:00" placeholderTextColor={theme.muted} value={start} onChangeText={setStart} />
+            <TextInput style={[styles.input, styles.timeInput, inputStyle]} placeholder="Selesai 10:00" placeholderTextColor={theme.muted} value={end} onChangeText={setEnd} />
           </View>
           <View style={styles.chipRow}>
             {CATEGORIES.map((c) => (
               <TouchableOpacity
                 key={c}
-                style={[styles.catButton, category === c ? { backgroundColor: CATEGORY_COLORS[c] } : undefined]}
+                style={[styles.catButton, { backgroundColor: category === c ? CATEGORY_COLORS[c] : theme.chipBg }]}
                 onPress={() => setCategory(c)}>
-                <Text style={[styles.catButtonText, category === c ? { color: '#fff' } : undefined]}>{c}</Text>
+                <Text style={[styles.catButtonText, { color: category === c ? '#fff' : theme.text }]}>{c}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -127,7 +148,11 @@ export default function ScheduleScreen() {
         </Card>
       ) : (
         <View style={{ marginTop: 12 }}>
-          <PrimaryButton label="+ Tambah agenda" onPress={() => setShowForm(true)} />
+          <PrimaryButton
+            label="Tambah agenda"
+            icon={<Plus size={18} color="#fff" />}
+            onPress={() => setShowForm(true)}
+          />
         </View>
       )}
 
@@ -135,7 +160,7 @@ export default function ScheduleScreen() {
       <Card>
         <View style={styles.calGrid}>
           {['S', 'S', 'R', 'K', 'J', 'S', 'M'].map((d, i) => (
-            <Text key={i} style={styles.calHead}>{d}</Text>
+            <Text key={i} style={[styles.calHead, { color: theme.muted }]}>{d}</Text>
           ))}
           {cells.map((day, i) => {
             if (day === null) return <View key={`e-${i}`} style={styles.calCell} />;
@@ -145,8 +170,8 @@ export default function ScheduleScreen() {
             return (
               <View
                 key={day}
-                style={[styles.calCell, isTodayCell ? styles.calToday : undefined]}>
-                <Text style={[styles.calDay, isTodayCell ? styles.calDayToday : undefined]}>{day}</Text>
+                style={[styles.calCell, isTodayCell ? { backgroundColor: theme.blueSoft } : undefined]}>
+                <Text style={[styles.calDay, { color: isTodayCell ? BLUE : theme.text }, isTodayCell ? styles.calDayToday : undefined]}>{day}</Text>
                 {hasTask ? <View style={styles.calDot} /> : null}
               </View>
             );
@@ -163,27 +188,20 @@ const styles = StyleSheet.create({
   dayRow: { flexDirection: 'row', justifyContent: 'space-between' },
   dayButton: {
     alignItems: 'center',
-    backgroundColor: '#fff',
-    borderColor: '#E2E8F0',
     borderRadius: 12,
     borderWidth: 1,
     paddingVertical: 10,
     width: 44,
   },
-  dayButtonActive: { backgroundColor: BLUE, borderColor: BLUE },
-  dayButtonText: { color: NAVY, fontWeight: '700' },
-  dayButtonTextActive: { color: '#fff' },
-  dayTitle: { color: NAVY, fontSize: 18, fontWeight: '800', marginTop: 16 },
+  dayButtonText: { fontWeight: '700' },
+  dayTitle: { fontSize: 18, fontWeight: '800', marginTop: 16 },
   agendaCard: { marginTop: 10, padding: 14 },
   agendaRow: { alignItems: 'flex-start', flexDirection: 'row' },
-  agendaTitle: { color: NAVY, fontSize: 15, fontWeight: '700' },
-  agendaMeta: { color: MUTED, fontSize: 12, marginVertical: 6 },
-  delete: { color: '#EF4444', fontSize: 18, paddingHorizontal: 6 },
+  agendaTitle: { fontSize: 15, fontWeight: '700' },
+  agendaMeta: { fontSize: 12, marginVertical: 6 },
   form: { marginTop: 14 },
-  formTitle: { color: NAVY, fontSize: 15, fontWeight: '700', marginBottom: 10 },
+  formTitle: { fontSize: 15, fontWeight: '700', marginBottom: 10 },
   input: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
     borderRadius: 10,
     borderWidth: 1,
     marginBottom: 10,
@@ -194,15 +212,13 @@ const styles = StyleSheet.create({
   timeInput: { flex: 1 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   catButton: {
-    backgroundColor: '#F1F5F9',
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  catButtonText: { color: NAVY, fontSize: 12, fontWeight: '700' },
+  catButtonText: { fontSize: 12, fontWeight: '700' },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   calHead: {
-    color: MUTED,
     fontSize: 12,
     fontWeight: '700',
     paddingVertical: 4,
@@ -216,8 +232,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: '14.28%',
   },
-  calToday: { backgroundColor: '#DBEAFE' },
-  calDay: { color: NAVY, fontSize: 14 },
+  calDay: { fontSize: 14 },
   calDayToday: { color: BLUE, fontWeight: '800' },
   calDot: { backgroundColor: BLUE, borderRadius: 3, height: 6, marginTop: 2, width: 6 },
 });
