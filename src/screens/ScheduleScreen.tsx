@@ -25,6 +25,7 @@ import {
   Users,
 } from 'lucide-react-native';
 import { CATEGORIES, useTheme, useZeitplan } from '../lib/store';
+import { agendasOnDate, agendasOnWeekdayThisWeek } from '../lib/agenda';
 import {
   addDaysKey,
   dayNameLong,
@@ -135,11 +136,16 @@ export default function ScheduleScreen() {
   const months = useMemo(buildMonths, []);
   const monthListRef = useRef<FlatList<MonthItem> | null>(null);
 
+  // Daftar agenda hari yang dipilih (minggu ini): agenda bertanggal
+  // hari itu ATAU agenda berulang mingguan di hari itu. Sebelumnya
+  // filter memakai `!a.date`, sehingga agenda yang dibuat lewat
+  // kalender (bertanggal) TIDAK PERNAH tampil di daftar ini (bug
+  // 2026-12-08) — hanya lewat titik kalender & pop-up detail tanggal.
   const dayAgenda = useMemo(
     () =>
-      state.agenda
-        .filter((a) => a.day === selectedDay && !a.date)
-        .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start)),
+      agendasOnWeekdayThisWeek(state.agenda, selectedDay).sort(
+        (a, b) => timeToMinutes(a.start) - timeToMinutes(b.start),
+      ),
     [state.agenda, selectedDay],
   );
 
@@ -149,15 +155,12 @@ export default function ScheduleScreen() {
   );
 
   /** Semua agenda pada tanggal tertentu (ber-tanggal + berulang mingguan). */
-  const agendasOnDate = (dateKey: string): AgendaItem[] => {
-    const d = parseKey(dateKey);
-    const day = (d.getDay() + 6) % 7; // Senin=0
-    return state.agenda
-      .filter((a) => a.date === dateKey || (!a.date && a.day === day))
-      .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
-  };
+  const agendasOnDateFor = (dateKey: string): AgendaItem[] =>
+    agendasOnDate(state.agenda, dateKey).sort(
+      (a, b) => timeToMinutes(a.start) - timeToMinutes(b.start),
+    );
 
-  const hasAgendaOn = (dateKey: string): boolean => agendasOnDate(dateKey).length > 0;
+  const hasAgendaOn = (dateKey: string): boolean => agendasOnDateFor(dateKey).length > 0;
 
   const openAgendaForDay = (day: number) => {
     setTitle('');
@@ -413,7 +416,7 @@ export default function ScheduleScreen() {
   };
 
   const currentMonth = months[monthIndex] ?? months[6];
-  const dayDetailAgendas = dayDetail ? agendasOnDate(dayDetail) : [];
+  const dayDetailAgendas = dayDetail ? agendasOnDateFor(dayDetail) : [];
 
   return (
     <ScrollView style={styles.root} showsVerticalScrollIndicator={false}>
