@@ -1,5 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Animated,
+  PanResponder,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -9,10 +18,12 @@ import {
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
+import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ZeitplanProvider, useTheme, useZeitplan } from './src/lib/store';
-import { FONT } from './src/lib/theme';
-import { BLUE, OwlAvatar } from './src/components/ui';
+import { BLUE_LIGHT, FONT } from './src/lib/theme';
+import { BLUE, GlassBackground, OwlAvatar } from './src/components/ui';
 import { TabIcon } from './src/components/icons';
 import type { TabKey } from './src/components/icons';
 import TodayScreen from './src/screens/TodayScreen';
@@ -30,6 +41,7 @@ import SharingScreen from './src/screens/SharingScreen';
 import StorageScreen from './src/screens/StorageScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import AboutScreen from './src/screens/AboutScreen';
+import WidgetScreen from './src/screens/WidgetScreen';
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'today', label: 'Hari Ini' },
@@ -39,7 +51,10 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'profile', label: 'Profil' },
 ];
 
-type SubPage = ProfilePage | 'licenses';
+type SubPage = ProfilePage | 'licenses' | 'widget';
+
+const TAB_BAR_PADDING_X = 6;
+const TAB_BAR_HEIGHT = 76;
 
 function Shell() {
   const [tab, setTab] = useState<TabKey>('today');
@@ -50,6 +65,64 @@ function Shell() {
   const { theme, isDark } = useTheme();
   const { account, authReady, loginGuest, loginGoogle, setNotifPrompted } = useZeitplan();
   const notifAskedRef = useRef(false);
+
+  // --- Navbar liquid glass: gelembung kaca yang berpindah mengikuti tab aktif ---
+  const [barWidth, setBarWidth] = useState(0);
+  const tabWidth = barWidth > 0 ? (barWidth - TAB_BAR_PADDING_X * 2) / TABS.length : 0;
+  const activeIndex = TABS.findIndex((t) => t.key === tab);
+  const pillX = useRef(new Animated.Value(0)).current;
+  const dragX = useRef(new Animated.Value(0)).current;
+  const pillScale = useRef(new Animated.Value(1)).current;
+  // Ref untuk PanResponder (dibuat sekali) supaya callback-nya selalu
+  // membaca index & lebar tab terbaru, bukan nilai render pertama.
+  const activeIndexRef = useRef(activeIndex);
+  const tabWidthRef = useRef(0);
+  activeIndexRef.current = activeIndex;
+
+  useEffect(() => {
+    tabWidthRef.current = tabWidth;
+    if (tabWidth <= 0) return;
+    Animated.spring(pillX, {
+      toValue: activeIndex * tabWidth,
+      friction: 8,
+      tension: 90,
+      useNativeDriver: true,
+    }).start();
+  }, [activeIndex, tabWidth, pillX]);
+
+  const pressPill = (to: number) => {
+    Animated.sequence([
+      Animated.timing(pillScale, { toValue: to, duration: 110, useNativeDriver: true }),
+      Animated.spring(pillScale, { toValue: 1, friction: 6, tension: 120, useNativeDriver: true }),
+    ]).start();
+  };
+
+  // Geser (swipe) kiri/kanan pada tab bar untuk pindah tab.
+  const tabPanResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_e, g) =>
+        Math.abs(g.dx) > 12 && Math.abs(g.dy) < 24,
+      onPanResponderMove: (_e, g) => {
+        const w = tabWidthRef.current;
+        if (w > 0) {
+          dragX.setValue(Math.max(-w, Math.min(w, g.dx)));
+        }
+      },
+      onPanResponderRelease: (_e, g) => {
+        Animated.timing(dragX, { toValue: 0, duration: 160, useNativeDriver: true }).start();
+        const idx = activeIndexRef.current;
+        if (g.dx < -40 && idx < TABS.length - 1) {
+          setTab(TABS[idx + 1].key);
+        } else if (g.dx > 40 && idx > 0) {
+          setTab(TABS[idx - 1].key);
+        }
+      },
+      onPanResponderTerminate: () => {
+        Animated.timing(dragX, { toValue: 0, duration: 160, useNativeDriver: true }).start();
+      },
+    }),
+  ).current;
 
   // Minta izin notifikasi SEKALI, saat user pertama kali masuk beranda.
   useEffect(() => {
@@ -81,13 +154,13 @@ function Shell() {
 
   if (!authReady) {
     return (
-      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <GlassBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <View style={styles.loading}>
           <OwlAvatar size={72} />
           <ActivityIndicator size="large" color={BLUE} style={{ marginTop: 24 }} />
         </View>
-      </View>
+      </GlassBackground>
     );
   }
 
@@ -95,7 +168,7 @@ function Shell() {
   if (!account) {
     if (authStep === 'guest-name') {
       return (
-        <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        <GlassBackground>
           <StatusBar style={isDark ? 'light' : 'dark'} />
           <GuestNameScreen
             onSubmit={(name) => {
@@ -103,17 +176,17 @@ function Shell() {
               setAuthStep('login');
             }}
           />
-        </View>
+        </GlassBackground>
       );
     }
     return (
-      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <GlassBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <LoginScreen
           onGoogleLogin={(profile) => loginGoogle(profile)}
           onGuest={() => setAuthStep('guest-name')}
         />
-      </View>
+      </GlassBackground>
     );
   }
 
@@ -124,58 +197,69 @@ function Shell() {
 
   if (page === 'licenses') {
     return (
-      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <GlassBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <LicensesScreen onBack={() => setPage(licensesReturn)} />
-      </View>
+      </GlassBackground>
     );
   }
   if (page === 'theme') {
     return (
-      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <GlassBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <ThemeScreen onBack={() => setPage(null)} />
-      </View>
+      </GlassBackground>
     );
   }
   if (page === 'account') {
     return (
-      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <GlassBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <AccountScreen onBack={() => setPage(null)} />
-      </View>
+      </GlassBackground>
     );
   }
   if (page === 'sharing') {
     return (
-      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <GlassBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <SharingScreen onBack={() => setPage(null)} />
-      </View>
+      </GlassBackground>
     );
   }
   if (page === 'storage') {
     return (
-      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <GlassBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <StorageScreen onBack={() => setPage(null)} />
-      </View>
+      </GlassBackground>
     );
   }
   if (page === 'settings') {
     return (
-      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <GlassBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
-        <SettingsScreen onBack={() => setPage(null)} />
-      </View>
+        <SettingsScreen
+          onBack={() => setPage(null)}
+          onOpenWidget={() => setPage('widget')}
+        />
+      </GlassBackground>
+    );
+  }
+  if (page === 'widget') {
+    return (
+      <GlassBackground>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <WidgetScreen onBack={() => setPage('settings')} />
+      </GlassBackground>
     );
   }
   if (page === 'about') {
     return (
-      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+      <GlassBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <AboutScreen onBack={() => setPage(null)} onOpenLicenses={() => openLicenses('about')} />
-      </View>
+      </GlassBackground>
     );
   }
 
@@ -183,7 +267,7 @@ function Shell() {
   // badge versi + tombol gear) — isinya menduplikasi layar Hari Ini.
   // Jarak aman dari status bar diatur di sini (insets.top).
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+    <GlassBackground>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <View style={[styles.content, { paddingTop: insets.top + 10 }]}>
         {tab === 'today' ? <TodayScreen /> : null}
@@ -197,31 +281,55 @@ function Shell() {
         style={[
           styles.tabBarWrap,
           { paddingBottom: insets.bottom + 10 },
-        ]}>
-        <View
+        ]}
+        {...tabPanResponder.panHandlers}>
+        <BlurView
+          intensity={isDark ? 55 : 75}
+          tint={isDark ? 'dark' : 'light'}
           style={[
             styles.tabBar,
-            {
-              backgroundColor: theme.tabBar,
-              borderColor: theme.border,
-              shadowColor: theme.shadow,
-            },
-          ]}>
+            { backgroundColor: theme.tabBar, borderColor: theme.glassBorder },
+          ]}
+          onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}>
+          {/* Gelembung kaca tab aktif — berpindah dengan animasi spring */}
+          {tabWidth > 0 ? (
+            <Animated.View
+              style={[
+                styles.tabPill,
+                {
+                  width: tabWidth - 8,
+                  transform: [
+                    { translateX: Animated.add(pillX, dragX) },
+                    { scale: pillScale },
+                  ],
+                },
+              ]}>
+              <LinearGradient
+                colors={[BLUE, BLUE_LIGHT]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.tabPillGradient}
+              />
+            </Animated.View>
+          ) : null}
           {TABS.map((t) => {
             const active = tab === t.key;
             return (
               <TouchableOpacity
                 key={t.key}
-                style={[
-                  styles.tabButton,
-                  active ? styles.tabButtonActive : undefined,
-                ]}
+                style={styles.tabButton}
                 onPress={() => setTab(t.key)}
+                onPressIn={() => pressPill(1.06)}
+                onLongPress={() => {
+                  setTab(t.key);
+                  pressPill(1.14);
+                }}
+                delayLongPress={220}
                 accessibilityLabel={t.label}
                 accessibilityState={{ selected: active }}>
                 <TabIcon
                   tab={t.key}
-                  size={22}
+                  size={24}
                   color={active ? '#fff' : theme.inactive}
                 />
                 {active ? (
@@ -230,9 +338,9 @@ function Shell() {
               </TouchableOpacity>
             );
           })}
-        </View>
+        </BlurView>
       </View>
-    </View>
+    </GlassBackground>
   );
 }
 
@@ -251,10 +359,14 @@ export default function App() {
   if (!fontsLoaded && !fontError) {
     return (
       <SafeAreaProvider>
-        <View style={styles.loading}>
+        <LinearGradient
+          colors={['#cbe9fd', '#EAF3FE', '#F4F7FE']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.loading}>
           <OwlAvatar size={72} />
           <ActivityIndicator size="large" color={BLUE} style={{ marginTop: 24 }} />
-        </View>
+        </LinearGradient>
       </SafeAreaProvider>
     );
   }
@@ -269,10 +381,8 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
   loading: {
     alignItems: 'center',
-    backgroundColor: '#F4F7FE',
     flex: 1,
     justifyContent: 'center',
   },
@@ -284,25 +394,40 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     alignItems: 'center',
-    borderRadius: 26,
+    borderRadius: 38,
     borderWidth: 1,
-    elevation: 8,
+    elevation: 10,
     flexDirection: 'row',
-    paddingHorizontal: 6,
-    paddingVertical: 6,
-    shadowOffset: { height: 4, width: 0 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
+    height: TAB_BAR_HEIGHT,
+    overflow: 'hidden',
+    paddingHorizontal: TAB_BAR_PADDING_X,
+    shadowColor: '#03195b',
+    shadowOffset: { height: 6, width: 0 },
+    shadowOpacity: 0.18,
+    shadowRadius: 16,
   },
+  tabPill: {
+    borderRadius: 32,
+    height: TAB_BAR_HEIGHT - 12,
+    left: TAB_BAR_PADDING_X + 4,
+    overflow: 'hidden',
+    position: 'absolute',
+    top: 6,
+    elevation: 4,
+    shadowColor: '#03195b',
+    shadowOffset: { height: 3, width: 0 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
+  tabPillGradient: { flex: 1 },
   tabButton: {
     alignItems: 'center',
-    borderRadius: 20,
     flex: 1,
     flexDirection: 'row',
     gap: 6,
+    height: TAB_BAR_HEIGHT - 12,
     justifyContent: 'center',
-    paddingVertical: 9,
+    zIndex: 1,
   },
-  tabButtonActive: { backgroundColor: BLUE, flex: 1.6, paddingHorizontal: 10 },
   tabLabelActive: { color: '#fff', fontSize: 12, fontFamily: FONT.bold },
 });
