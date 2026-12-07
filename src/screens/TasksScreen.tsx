@@ -243,8 +243,8 @@ export default function TasksScreen() {
                     onPress={() => startEdit(t)}
                     style={styles.editButton}
                     accessibilityLabel="Ubah tugas">
-                    <Pencil size={16} color={BLUE} />
-                    <Text style={styles.edit}>Ubah</Text>
+                    <Pencil size={16} color={theme.accent} />
+                    <Text style={[styles.edit, { color: theme.accent }]}>Ubah</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
   taskMeta: { fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
   badgeRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   editButton: { alignItems: 'center', flexDirection: 'row', gap: 3, paddingHorizontal: 4 },
-  edit: { color: BLUE, fontSize: 13, fontFamily: FONT.bold },
+  edit: { fontSize: 13, fontFamily: FONT.bold },
   checklist: { borderTopWidth: 1, marginTop: 12, paddingTop: 8 },
   subtask: { alignItems: 'center', flexDirection: 'row', paddingVertical: 4 },
   subtaskLabel: { fontFamily: FONT.regular, fontSize: 13, marginLeft: 2 },
