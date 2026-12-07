@@ -24,7 +24,7 @@ import {
   User,
 } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
-import { BLUE, Card, FONT, CenteredModal, PrimaryButton, ProfilePhoto, SectionTitle } from '../components/ui';
+import { BLUE, Card, FONT, CenteredModal, PrimaryButton, ProfilePhoto, SectionTitle, TAB_BAR_CLEARANCE } from '../components/ui';
 
 export type ProfilePage = 'theme' | 'account' | 'sharing' | 'storage' | 'settings' | 'about';
 
@@ -53,8 +53,20 @@ const MENU: {
 /**
  * Profil: foto bisa diganti dari galeri (dengan crop manual),
  * username bisa diganti maks. 1x seminggu, lalu menu halaman sendiri.
+ * Kartu statistik bisa DITEKAN: streak → pop-up statistik streak,
+ * tugas selesai → layar Tugas (filter Selesai), catatan → layar Catatan.
  */
-export default function ProfileScreen({ onOpenPage }: { onOpenPage: (page: ProfilePage) => void }) {
+export default function ProfileScreen({
+  onOpenPage,
+  onOpenStreakStats,
+  onOpenTasksDone,
+  onOpenNotes,
+}: {
+  onOpenPage: (page: ProfilePage) => void;
+  onOpenStreakStats: () => void;
+  onOpenTasksDone: () => void;
+  onOpenNotes: () => void;
+}) {
   const { state, account, streak, setUserName, setProfilePhoto } = useZeitplan();
   const { theme } = useTheme();
   const doneCount = state.tasks.filter((t) => t.done).length;
@@ -126,23 +138,41 @@ export default function ProfileScreen({ onOpenPage }: { onOpenPage: (page: Profi
       </View>
 
       <View style={styles.statsRow}>
-        <Card style={styles.stat}>
-          <Flame size={20} color="#F97316" fill="#F97316" />
-          <Text style={[styles.statNumber, { color: theme.text }]}>{streak}</Text>
-          <Text style={[styles.statLabel, { color: theme.muted }]}>hari streak</Text>
-        </Card>
-        <Card style={styles.stat}>
-          <ListChecks size={20} color={theme.accent} />
-          <Text style={[styles.statNumber, { color: theme.text }]}>{doneCount}</Text>
-          <Text style={[styles.statLabel, { color: theme.muted }]}>tugas selesai</Text>
-        </Card>
-        <Card style={styles.stat}>
-          <NotebookPen size={20} color={theme.accent} />
-          <Text style={[styles.statNumber, { color: theme.text }]}>
-            {state.notes.filter((n) => !n.deletedAt).length}
-          </Text>
-          <Text style={[styles.statLabel, { color: theme.muted }]}>catatan</Text>
-        </Card>
+        <TouchableOpacity
+          style={{ flex: 1 }}
+          onPress={onOpenStreakStats}
+          activeOpacity={0.8}
+          accessibilityLabel="Lihat statistik streak">
+          <Card style={styles.stat}>
+            <Flame size={20} color="#F97316" fill="#F97316" />
+            <Text style={[styles.statNumber, { color: theme.text }]}>{streak}</Text>
+            <Text style={[styles.statLabel, { color: theme.muted }]}>hari streak</Text>
+          </Card>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={{ flex: 1 }}
+          onPress={onOpenTasksDone}
+          activeOpacity={0.8}
+          accessibilityLabel="Lihat tugas selesai">
+          <Card style={styles.stat}>
+            <ListChecks size={20} color={theme.accent} />
+            <Text style={[styles.statNumber, { color: theme.text }]}>{doneCount}</Text>
+            <Text style={[styles.statLabel, { color: theme.muted }]}>tugas selesai</Text>
+          </Card>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={{ flex: 1 }}
+          onPress={onOpenNotes}
+          activeOpacity={0.8}
+          accessibilityLabel="Buka layar catatan">
+          <Card style={styles.stat}>
+            <NotebookPen size={20} color={theme.accent} />
+            <Text style={[styles.statNumber, { color: theme.text }]}>
+              {state.notes.filter((n) => !n.deletedAt).length}
+            </Text>
+            <Text style={[styles.statLabel, { color: theme.muted }]}>catatan</Text>
+          </Card>
+        </TouchableOpacity>
       </View>
 
       <SectionTitle title="Menu" />
@@ -161,7 +191,9 @@ export default function ProfileScreen({ onOpenPage }: { onOpenPage: (page: Profi
           </View>
         ))}
       </Card>
-      <View style={{ height: 24 }} />
+      {/* Jarak bawah supaya menu paling bawah bisa di-scroll sampai
+          kelihatan penuh di atas navbar yang mengambang. */}
+      <View style={{ height: TAB_BAR_CLEARANCE }} />
 
       {/* Pop-up ganti username (maks. 1x seminggu) */}
       <CenteredModal visible={nameModal} onClose={() => setNameModal(false)}>
