@@ -21,11 +21,12 @@ import { BLUE, BLUE_LIGHT, FONT, YELLOW } from '../lib/theme';
 import { useTheme } from '../lib/store';
 
 export { BLUE, BLUE_LIGHT, FONT, YELLOW };
-export const NAVY = '#0F1E3D';
-export const BG = '#F4F7FE';
-export const MUTED = '#64748B';
-export const CARD = '#FFFFFF';
-export const BORDER = '#E2E8F0';
+/**
+ * Konstanta warna lama (NAVY/BG/MUTED/CARD/BORDER) sudah dihapus pada
+ * ronde perbaikan desain 2026-12-07: semuanya sudah tidak dipakai di
+ * layar mana pun, dan CARD = '#FFFFFF' adalah latar putih solid yang
+ * tidak boleh lagi dipakai di dalam kartu kaca.
+ */
 
 /**
  * Gambar Mister Owl asli (assets/adaptive-icon.png, PNG transparan).
@@ -416,10 +417,10 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 20,
     borderWidth: 1,
-    elevation: 4,
+    elevation: 3,
     padding: 16,
     shadowOffset: { height: 3, width: 0 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.12,
     shadowRadius: 10,
   },
   sectionTitle: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 10, marginTop: 20 },
