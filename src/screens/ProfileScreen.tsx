@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import {
   Check,
+  ChevronRight,
   Flame,
   ListChecks,
   Lock,
@@ -9,13 +10,14 @@ import {
   Moon,
   NotebookPen,
   RotateCcw,
+  Scale,
   Sun,
   Trash2,
   Users,
 } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
 import type { ThemeMode } from '../lib/theme';
-import { BLUE, Card, OwlAvatar, SectionTitle } from '../components/ui';
+import { BLUE, Card, FONT, OwlAvatar, SectionTitle } from '../components/ui';
 
 const THEME_OPTIONS: {
   mode: ThemeMode;
@@ -28,7 +30,7 @@ const THEME_OPTIONS: {
   { mode: 'system', label: 'Sistem', desc: 'Mengikuti pengaturan HP', icon: <Monitor size={20} color={BLUE} /> },
 ];
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ onOpenLicenses }: { onOpenLicenses: () => void }) {
   const { state, streak, resetToSample, clearAll } = useZeitplan();
   const { theme, themeMode, setThemeMode } = useTheme();
   const doneCount = state.tasks.filter((t) => t.done).length;
@@ -144,6 +146,20 @@ export default function ProfileScreen() {
         </TouchableOpacity>
       </Card>
 
+      <SectionTitle title="Lisensi" />
+      <Card>
+        <TouchableOpacity style={styles.licenseRow} onPress={onOpenLicenses}>
+          <Scale size={20} color={BLUE} />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.licenseLabel, { color: theme.text }]}>Lisensi sumber terbuka</Text>
+            <Text style={[styles.licenseDesc, { color: theme.muted }]}>
+              Pustaka, font, dan ikon yang dipakai Zeitplan
+            </Text>
+          </View>
+          <ChevronRight size={18} color={theme.muted} />
+        </TouchableOpacity>
+      </Card>
+
       <SectionTitle title="Tentang Zeitplan" />
       <Card>
         <Text style={[styles.aboutText, { color: theme.muted }]}>
@@ -154,7 +170,8 @@ export default function ProfileScreen() {
         <Text style={[styles.aboutText, { color: theme.muted }]}>Versi 1.0.0 · Lisensi MIT (lihat LICENSE)</Text>
         <Text style={[styles.aboutText, { color: theme.muted }]}>Landing page: zeitplan.my.id</Text>
         <Text style={[styles.aboutText, { color: theme.muted }]}>
-          Pustaka sumber terbuka yang dipakai tercantum di THIRD-PARTY-LICENSES.md
+          Daftar lengkap pustaka, font, dan ikon beserta lisensinya ada di menu
+          Lisensi sumber terbuka di atas, dan di THIRD-PARTY-LICENSES.md.
         </Text>
       </Card>
       <View style={{ height: 24 }} />
@@ -165,14 +182,14 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, paddingHorizontal: 16 },
   profileHead: { alignItems: 'center', marginTop: 16 },
-  name: { fontSize: 22, fontWeight: '800', marginTop: 10 },
-  tagline: { fontSize: 13, marginTop: 2 },
+  name: { fontSize: 22, fontFamily: FONT.bold, marginTop: 10 },
+  tagline: { fontFamily: FONT.regular, fontSize: 13, marginTop: 2 },
   statsRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
   stat: { alignItems: 'center', flex: 1, gap: 4, padding: 14 },
-  statNumber: { fontSize: 17, fontWeight: '800' },
-  statLabel: { fontSize: 11, marginTop: 2 },
+  statNumber: { fontSize: 17, fontFamily: FONT.bold },
+  statLabel: { fontFamily: FONT.regular, fontSize: 11, marginTop: 2 },
   settingsCard: { gap: 8 },
-  settingsLabel: { fontSize: 15, fontWeight: '800', marginBottom: 4 },
+  settingsLabel: { fontSize: 15, fontFamily: FONT.bold, marginBottom: 4 },
   themeRow: {
     alignItems: 'center',
     borderRadius: 12,
@@ -182,12 +199,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  themeLabel: { fontSize: 14, fontWeight: '700' },
-  themeDesc: { fontSize: 12, marginTop: 1 },
+  themeLabel: { fontSize: 14, fontFamily: FONT.bold },
+  themeDesc: { fontFamily: FONT.regular, fontSize: 12, marginTop: 1 },
   v2Card: { marginBottom: 12 },
   v2Head: { alignItems: 'center', flexDirection: 'row', gap: 6 },
-  v2Title: { fontSize: 15, fontWeight: '800' },
-  v2Body: { fontSize: 13, lineHeight: 19, marginVertical: 8 },
+  v2Title: { fontSize: 15, fontFamily: FONT.bold },
+  v2Body: { fontFamily: FONT.regular, fontSize: 13, lineHeight: 19, marginVertical: 8 },
   v2Button: {
     alignItems: 'center',
     backgroundColor: BLUE,
@@ -195,9 +212,12 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   v2ButtonDisabled: { backgroundColor: '#CBD5E1' },
-  v2ButtonText: { color: '#fff', fontWeight: '700' },
-  dataText: { fontSize: 13, lineHeight: 19 },
+  v2ButtonText: { color: '#fff', fontFamily: FONT.bold },
+  dataText: { fontFamily: FONT.regular, fontSize: 13, lineHeight: 19 },
   actionButton: { alignItems: 'center', flexDirection: 'row', gap: 6, paddingVertical: 10 },
-  actionText: { color: BLUE, fontSize: 14, fontWeight: '700' },
-  aboutText: { fontSize: 13, lineHeight: 19, marginBottom: 6 },
+  actionText: { color: BLUE, fontSize: 14, fontFamily: FONT.bold },
+  licenseRow: { alignItems: 'center', flexDirection: 'row', gap: 10 },
+  licenseLabel: { fontFamily: FONT.bold, fontSize: 14 },
+  licenseDesc: { fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
+  aboutText: { fontFamily: FONT.regular, fontSize: 13, lineHeight: 19, marginBottom: 6 },
 });
