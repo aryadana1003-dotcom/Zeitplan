@@ -170,7 +170,19 @@ function Shell() {
     }),
   ).current;
 
-  // Minta izin notifikasi SEKALI, saat user pertama kali masuk beranda.
+  // Minta izin notifikasi saat user pertama kali masuk beranda — dengan
+  // tiga pilihan yang JUJUR (revisi 2026-12-08, permintaan arya):
+  // - "Aktifkan notifikasi": minta izin, lalu tandai sudah ditanyakan.
+  // - "Nanti saja": tutup prompt HANYA untuk sesi ini (tidak ada yang
+  //   disimpan). `notifAskedRef` mencegah prompt muncul berulang dalam
+  //   satu sesi yang sama; saat aplikasi dibuka lagi di sesi
+  //   berikutnya, prompt MUNCUL LAGI karena `notifPrompted` tetap false.
+  // - "Jangan tanyakan lagi": simpan `notifPrompted: true` secara
+  //   permanen (perilaku lama) — prompt tidak muncul lagi. Notifikasi
+  //   tetap bisa diaktifkan manual dari Pengaturan.
+  // Sebelum revisi ini, "Nanti saja" memanggil setNotifPrompted(false)
+  // yang tetap menyimpan notifPrompted: true, sehingga prompt tidak
+  // pernah muncul lagi — labelnya menyesatkan.
   useEffect(() => {
     if (!authReady || !account || account.notifPrompted || notifAskedRef.current) return;
     notifAskedRef.current = true;
@@ -179,9 +191,15 @@ function Shell() {
       'Aktifkan notifikasi agar Zeitplan bisa mengingatkan jadwal dan tugasmu.',
       [
         {
+          text: 'Jangan tanyakan lagi',
+          onPress: () => setNotifPrompted(false),
+        },
+        {
           text: 'Nanti saja',
           style: 'cancel',
-          onPress: () => setNotifPrompted(false),
+          // Sengaja TIDAK menyimpan apa-apa: prompt akan muncul lagi
+          // saat aplikasi dibuka di sesi berikutnya.
+          onPress: () => {},
         },
         {
           text: 'Aktifkan notifikasi',
