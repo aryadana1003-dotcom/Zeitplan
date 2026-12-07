@@ -96,7 +96,10 @@ export default function ProfileScreen({
 
   const saveName = () => {
     const clean = newName.trim();
-    if (!clean) return;
+    if (!clean) {
+      Alert.alert('Username kosong', 'Isi dulu username barunya.');
+      return;
+    }
     const res = setUserName(clean);
     if (!res.ok) {
       Alert.alert(
