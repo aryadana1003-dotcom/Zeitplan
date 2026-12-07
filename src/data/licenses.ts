@@ -236,6 +236,14 @@ export const LICENSE_GROUPS: LicenseGroup[] = [
         licenseSummary: MIT_SUMMARY,
       },
       {
+        name: 'react-native-view-shot',
+        version: '^6.4.0',
+        license: 'MIT',
+        source: 'https://github.com/gre/react-native-view-shot',
+        description: 'Menangkap tabel mingguan menjadi gambar PNG untuk diunduh ke galeri.',
+        licenseSummary: MIT_SUMMARY,
+      },
+      {
         name: 'typescript',
         version: '~5.9.2',
         license: 'Apache-2.0',
