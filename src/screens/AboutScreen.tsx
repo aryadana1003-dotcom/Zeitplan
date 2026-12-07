@@ -137,7 +137,7 @@ export default function AboutScreen({
           <TouchableOpacity
             style={styles.socialRow}
             onPress={() => openLink('https://t.me/aryaxdevz', 'Telegram')}>
-            <Send size={18} color={BLUE} />
+            <Send size={18} color={theme.accent} />
             <Text style={[styles.socialText, { color: theme.text }]}>Telegram: t.me/aryaxdevz</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -145,7 +145,7 @@ export default function AboutScreen({
             onPress={() =>
               openLink('https://www.instagram.com/aryaxrya?dmpr=Y2huMzd6eHYwNmVi', 'Instagram')
             }>
-            <Camera size={18} color={BLUE} />
+            <Camera size={18} color={theme.accent} />
             <Text style={[styles.socialText, { color: theme.text }]}>Instagram: @aryaxrya</Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -153,7 +153,7 @@ export default function AboutScreen({
             onPress={() =>
               openLink('https://www.tiktok.com/@aryaxrya?_r=1&_t=ZS-9C1eVlnlpJq', 'TikTok')
             }>
-            <Music2 size={18} color={BLUE} />
+            <Music2 size={18} color={theme.accent} />
             <Text style={[styles.socialText, { color: theme.text }]}>TikTok: @aryaxrya</Text>
           </TouchableOpacity>
         </Card>
@@ -198,7 +198,7 @@ export default function AboutScreen({
 
         <Card style={styles.card}>
           <TouchableOpacity style={styles.row} onPress={onOpenLicenses}>
-            <Scale size={20} color={BLUE} />
+            <Scale size={20} color={theme.accent} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.rowLabel, { color: theme.text }]}>Lisensi sumber terbuka</Text>
               <Text style={[styles.rowDesc, { color: theme.muted }]}>
