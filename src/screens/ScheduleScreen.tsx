@@ -303,21 +303,47 @@ export default function ScheduleScreen() {
                 {photo ? (
                   <Image source={{ uri: photo }} style={styles.calPhoto} resizeMode="cover" />
                 ) : null}
-                {photo ? <View style={styles.calPhotoShade} /> : null}
-                <Text
-                  style={[
-                    styles.calDay,
-                    { color: photo ? '#fff' : isTodayCell ? '#fff' : theme.text },
-                    isTodayCell && !photo ? styles.calDayToday : undefined,
-                  ]}>
-                  {day}
-                </Text>
-                {!photo ? (
-                  <View style={styles.calDots}>
-                    {hasTask ? <View style={[styles.calDot, { backgroundColor: isTodayCell ? '#fff' : BLUE }]} /> : null}
-                    {hasAgenda ? <View style={[styles.calDot, { backgroundColor: isTodayCell ? '#FFC531' : '#22C55E' }]} /> : null}
-                  </View>
+                {photo ? (
+                  <LinearGradient
+                    colors={[
+                      'rgba(3,25,91,0.05)',
+                      'rgba(3,25,91,0.45)',
+                      'rgba(3,25,91,0.85)',
+                    ]}
+                    style={styles.calPhotoShade}
+                  />
                 ) : null}
+                {photo ? (
+                  // Sel berfoto: angka di kiri bawah di atas gradasi gelap
+                  // (tebal + bayangan teks, SELALU terbaca), titik penanda
+                  // di kanan bawah — tidak ada lagi yang tertutup foto.
+                  <View style={styles.calPhotoBar}>
+                    <Text style={[styles.calDay, styles.calDayPhoto]}>{day}</Text>
+                    <View style={styles.calDotsRow}>
+                      {hasTask ? (
+                        <View style={[styles.calDot, { backgroundColor: '#fff' }]} />
+                      ) : null}
+                      {hasAgenda ? (
+                        <View style={[styles.calDot, { backgroundColor: '#FFC531' }]} />
+                      ) : null}
+                    </View>
+                  </View>
+                ) : (
+                  <>
+                    <Text
+                      style={[
+                        styles.calDay,
+                        { color: isTodayCell ? '#fff' : theme.text },
+                        isTodayCell ? styles.calDayToday : undefined,
+                      ]}>
+                      {day}
+                    </Text>
+                    <View style={styles.calDots}>
+                      {hasTask ? <View style={[styles.calDot, { backgroundColor: isTodayCell ? '#fff' : BLUE }]} /> : null}
+                      {hasAgenda ? <View style={[styles.calDot, { backgroundColor: isTodayCell ? '#FFC531' : '#22C55E' }]} /> : null}
+                    </View>
+                  </>
+                )}
               </TouchableOpacity>
             );
           })}
@@ -533,19 +559,43 @@ export default function ScheduleScreen() {
                   {photo ? (
                     <Image source={{ uri: photo }} style={styles.calPhoto} resizeMode="cover" />
                   ) : null}
-                  {photo ? <View style={styles.calPhotoShade} /> : null}
-                  <Text style={[styles.weekDayName, { color: photo || isTodayCell ? '#fff' : theme.muted }]}>
+                  {photo ? (
+                    <LinearGradient
+                      colors={[
+                        'rgba(3,25,91,0.05)',
+                        'rgba(3,25,91,0.45)',
+                        'rgba(3,25,91,0.85)',
+                      ]}
+                      style={styles.calPhotoShade}
+                    />
+                  ) : null}
+                  <Text
+                    style={[
+                      styles.weekDayName,
+                      { color: photo || isTodayCell ? '#fff' : theme.muted },
+                      photo ? styles.calDayPhoto : undefined,
+                    ]}>
                     {dayNameShort((d.getDay() + 6) % 7)}
                   </Text>
                   <Text
                     style={[
                       styles.weekDayNum,
                       { color: photo || isTodayCell ? '#fff' : theme.text },
+                      photo ? styles.calDayPhoto : undefined,
                     ]}>
                     {d.getDate()}
                   </Text>
-                  {!photo && hasAgendaOn(dateKey) ? (
-                    <View style={[styles.calDot, { backgroundColor: isTodayCell ? '#FFC531' : '#22C55E' }]} />
+                  {hasAgendaOn(dateKey) ? (
+                    photo ? (
+                      <View
+                        style={[
+                          styles.calDot,
+                          { backgroundColor: '#FFC531', position: 'absolute', right: 6, top: 6 },
+                        ]}
+                      />
+                    ) : (
+                      <View style={[styles.calDot, { backgroundColor: isTodayCell ? '#FFC531' : '#22C55E' }]} />
+                    )
                   ) : null}
                 </TouchableOpacity>
               );
@@ -877,15 +927,37 @@ const styles = StyleSheet.create({
   },
   calCellToday: { backgroundColor: BLUE },
   calPhoto: { borderRadius: 14, height: '100%', position: 'absolute', width: '100%' },
+  // Overlay gradasi di atas foto sel: terang di atas, gelap di bawah —
+  // angka tanggal (putih tebal + bayangan) selalu terbaca di atas foto.
   calPhotoShade: {
-    backgroundColor: 'rgba(3,25,91,0.35)',
     borderRadius: 14,
     height: '100%',
     position: 'absolute',
     width: '100%',
   },
+  // Bar bawah pada sel berfoto: angka kiri, titik penanda kanan.
+  calPhotoBar: {
+    alignItems: 'center',
+    bottom: 3,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    left: 0,
+    paddingHorizontal: 6,
+    position: 'absolute',
+    right: 0,
+  },
+  calDotsRow: { flexDirection: 'row', gap: 3 },
   calDay: { fontFamily: FONT.regular, fontSize: 14 },
   calDayToday: { fontFamily: FONT.bold },
+  // Angka tanggal di atas foto: putih tebal + bayangan gelap.
+  calDayPhoto: {
+    color: '#fff',
+    fontFamily: FONT.bold,
+    fontSize: 15,
+    textShadowColor: 'rgba(3,25,91,0.85)',
+    textShadowOffset: { height: 1, width: 0 },
+    textShadowRadius: 3,
+  },
   calDots: { flexDirection: 'row', gap: 3, height: 8, marginTop: 1 },
   calDot: { borderRadius: 3, height: 6, width: 6 },
   calLegend: { fontFamily: FONT.regular, fontSize: 11, lineHeight: 16, marginTop: 12 },
