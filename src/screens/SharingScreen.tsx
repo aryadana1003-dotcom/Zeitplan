@@ -20,7 +20,7 @@ export default function SharingScreen({ onBack }: { onBack: () => void }) {
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
         <Card style={styles.card}>
           <View style={styles.head}>
-            <Users size={20} color={BLUE} />
+            <Users size={20} color={theme.accent} />
             <Text style={[styles.title, { color: theme.text }]}>Berbagi lewat tautan</Text>
           </View>
           <Text style={[styles.body, { color: theme.muted }]}>
@@ -36,7 +36,7 @@ export default function SharingScreen({ onBack }: { onBack: () => void }) {
         </Card>
 
         <Card style={[styles.card, styles.toggleCard]}>
-          <Link2 size={20} color={BLUE} />
+          <Link2 size={20} color={theme.accent} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: theme.text }]}>Jadwal bersama</Text>
             <Text style={[styles.body, { color: theme.muted }]}>
