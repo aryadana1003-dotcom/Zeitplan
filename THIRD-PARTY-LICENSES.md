@@ -29,6 +29,11 @@ model, atau data proprietary / berlisensi tertutup di repo ini.
 | expo-image-picker | ^58.0.10 | MIT | https://github.com/expo/expo (paket `expo-image-picker`) |
 | @react-native-community/datetimepicker | ^9.3.0 | MIT | https://github.com/react-native-datetimepicker/datetimepicker |
 | expo-clipboard | ^58.0.4 | MIT | https://github.com/expo/expo (paket `expo-clipboard`) |
+| expo-blur | ~58.0.6 | MIT | https://github.com/expo/expo (paket `expo-blur`) |
+| expo-linear-gradient | ~58.0.4 | MIT | https://github.com/expo/expo (paket `expo-linear-gradient`) |
+| expo-media-library | ~58.0.14 | MIT | https://github.com/expo/expo (paket `expo-media-library`) |
+| expo-sharing | ~58.0.24 | MIT | https://github.com/expo/expo (paket `expo-sharing`) |
+| expo-file-system | ~58.0.16 | MIT | https://github.com/expo/expo (paket `expo-file-system`) |
 
 ## Pustaka pengembangan (devDependencies)
 
@@ -58,11 +63,13 @@ model, atau data proprietary / berlisensi tertutup di repo ini.
   paket `@expo/vector-icons` berlisensi MIT) untuk tombol pengaturan dan
   ikon pengingat. `react-native-svg` (MIT) dipakai sebagai peer
   dependency lucide. Tidak ada ikon proprietary yang dibundel.
-- **Maskot Mister Owl:** sejak v2, maskot ditampilkan dengan gambar asli
-  `assets/adaptive-icon.png` (PNG transparan, karya asli untuk proyek
-  Zeitplan) lewat komponen `Image`, bukan lagi emoji 🦉. Logo burung hantu
-  di landing page juga karya asli untuk proyek ini (bukan salinan dari
-  aset berlisensi tertutup).
+- **Logo Mister Owl:** Mr. Owl adalah logo aplikasi (ikon, splash, dan
+  mark kecil di layar masuk/Tentang, memakai `assets/adaptive-icon.png`,
+  PNG transparan, karya asli untuk proyek Zeitplan). Sejak revisi desain
+  2026-12-07, Mr. Owl TIDAK lagi tampil sebagai karakter maskot di dalam
+  aplikasi — tidak ada lagi gambar burung hantu besar atau sapaan dari
+  maskot. Logo burung hantu di landing page juga karya asli untuk proyek
+  ini (bukan salinan dari aset berlisensi tertutup).
 - **Font:** font utama aplikasi adalah **Plus Jakarta Sans** (lisensi
   OFL-1.1, sumber: Google Fonts — https://github.com/google/fonts),
   dimuat lewat `expo-font` (MIT) dan paket `@expo-google-fonts/plus-jakarta-sans`
