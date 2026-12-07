@@ -9,8 +9,9 @@ import {
 import { Bell, CalendarDays, Flame, ListChecks } from 'lucide-react-native';
 import { MaterialIcon } from '../components/icons';
 import { useTheme, useZeitplan } from '../lib/store';
+import { agendasToday } from '../lib/agenda';
 import { allReminders } from '../lib/reminders';
-import { formatDateLong, isToday, todayKey, todayWeekday, timeToMinutes } from '../lib/dates';
+import { addDaysKey, formatDateLong, isToday, todayKey, todayWeekday, timeToMinutes } from '../lib/dates';
 import {
   FONT,
   BLUE,
@@ -38,9 +39,12 @@ export default function TodayScreen({
   const weekday = todayWeekday();
   const nowMinutes = new Date().getHours() * 60 + new Date().getMinutes();
 
-  const todayAgenda = state.agenda
-    .filter((a) => a.day === weekday)
-    .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
+  // Agenda hari ini: bertanggal hari ini, atau berulang mingguan di
+  // hari ini (pakai helper — filter `a.day === weekday` saja salah,
+  // karena agenda bertanggal minggu depan yang harinya sama ikut tampil).
+  const todayAgenda = agendasToday(state.agenda).sort(
+    (a, b) => timeToMinutes(a.start) - timeToMinutes(b.start),
+  );
   const nextAgenda = todayAgenda.find(
     (a) => timeToMinutes(a.end) > nowMinutes,
   );
@@ -51,8 +55,16 @@ export default function TodayScreen({
     .filter((t) => !t.done)
     .sort((a, b) => (a.deadline + a.time < b.deadline + b.time ? -1 : 1))[0];
   const reminders = allReminders(state.tasks).slice(0, 5);
-  const weekDone = state.tasks.filter((t) => t.done).length;
-  const weekTotal = state.tasks.length;
+  // "Progres minggu ini" — hanya tugas yang deadline-nya di minggu ini
+  // (Senin–Minggu), bukan semua tugas yang pernah ada (bug 2026-12-08:
+  // sebelumnya menghitung SELURUH tugas, jadi labelnya menyesatkan).
+  const mondayKey = addDaysKey(today, -weekday);
+  const sundayKey = addDaysKey(mondayKey, 6);
+  const weekTasks = state.tasks.filter(
+    (t) => t.deadline >= mondayKey && t.deadline <= sundayKey,
+  );
+  const weekDone = weekTasks.filter((t) => t.done).length;
+  const weekTotal = weekTasks.length;
 
   return (
     <View style={styles.root}>
