@@ -13,6 +13,7 @@ import { dayNameLong, dayNameShort, pad, timeToMinutes, todayKey, todayWeekday }
 import { CATEGORY_COLORS } from '../types';
 import type { Category } from '../types';
 import {
+  FONT,
   BLUE,
   Card,
   CategoryChip,
@@ -193,14 +194,14 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     width: 44,
   },
-  dayButtonText: { fontWeight: '700' },
-  dayTitle: { fontSize: 18, fontWeight: '800', marginTop: 16 },
+  dayButtonText: { fontFamily: FONT.bold },
+  dayTitle: { fontSize: 18, fontFamily: FONT.bold, marginTop: 16 },
   agendaCard: { marginTop: 10, padding: 14 },
   agendaRow: { alignItems: 'flex-start', flexDirection: 'row' },
-  agendaTitle: { fontSize: 15, fontWeight: '700' },
-  agendaMeta: { fontSize: 12, marginVertical: 6 },
+  agendaTitle: { fontSize: 15, fontFamily: FONT.bold },
+  agendaMeta: { fontFamily: FONT.regular, fontSize: 12, marginVertical: 6 },
   form: { marginTop: 14 },
-  formTitle: { fontSize: 15, fontWeight: '700', marginBottom: 10 },
+  formTitle: { fontSize: 15, fontFamily: FONT.bold, marginBottom: 10 },
   input: {
     borderRadius: 10,
     borderWidth: 1,
@@ -216,11 +217,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 7,
   },
-  catButtonText: { fontSize: 12, fontWeight: '700' },
+  catButtonText: { fontSize: 12, fontFamily: FONT.bold },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   calHead: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: FONT.bold,
     paddingVertical: 4,
     textAlign: 'center',
     width: '14.28%',
@@ -232,7 +233,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: '14.28%',
   },
-  calDay: { fontSize: 14 },
-  calDayToday: { color: BLUE, fontWeight: '800' },
+  calDay: { fontFamily: FONT.regular, fontSize: 14 },
+  calDayToday: { color: BLUE, fontFamily: FONT.bold },
   calDot: { backgroundColor: BLUE, borderRadius: 3, height: 6, marginTop: 2, width: 6 },
 });
