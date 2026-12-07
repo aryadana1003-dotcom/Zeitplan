@@ -62,6 +62,15 @@ export interface ThemeColors {
   danger: string;
   /** Warna sukses (progress) */
   success: string;
+  /**
+   * Aksen biru untuk TEKS & IKON di atas permukaan (bukan untuk latar
+   * tombol — tombol tetap memakai gradasi BLUE→BLUE_LIGHT dengan teks
+   * putih). Di mode gelap, BLUE (#1951fc) terlalu gelap di atas
+   * permukaan navy sehingga ikon/teks biru tidak terbaca (contoh:
+   * chip "Terjadwal" biru di atas biru, ikon menu Profil); karena itu
+   * aksen gelap memakai biru yang jauh lebih terang (#8FB0FF).
+   */
+  accent: string;
 }
 
 /** Biru utama Zeitplan (dari palet gradasi). */
@@ -104,6 +113,7 @@ export const LIGHT_THEME: ThemeColors = {
   blueSoft: '#b3d9f8',
   danger: '#DC2626',
   success: '#16A34A',
+  accent: '#1951fc',
 };
 
 export const DARK_THEME: ThemeColors = {
@@ -120,12 +130,13 @@ export const DARK_THEME: ThemeColors = {
   chipBg: '#1B46C4',
   track: '#223C8C',
   tabBar: '#07246B',
-  inactive: '#7C8DB0',
+  inactive: '#9DB4DC',
   shadow: '#000000',
   onBlue: '#FFFFFF',
   blueSoft: '#1D4ED8',
   danger: '#F87171',
   success: '#4ADE80',
+  accent: '#8FB0FF',
 };
 
 export function resolveTheme(
