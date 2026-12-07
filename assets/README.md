@@ -1,1 +1,17 @@
-IyBBc2V0IGFwbGlrYXNpCgpJa29uICYgc3BsYXNoIHNjcmVlbiBhcGxpa2FzaSBtZW1ha2FpIGtlcGFsYSBNaXN0ZXIgT3dsIGFzbGkgZGFyaQpsYW5kaW5nIHBhZ2UgWmVpdHBsYW4gKGBvd2wtbG9nby53ZWJwYCksIGRpYnVhdCBkYXJpIGxvZ28gdGVyc2VidXQKZGVuZ2FuIGxhdGFyIGJpcnUgZWxla3RyaWsgIzI2NjhFOC4gS2FyeWEgYXNsaSwgYmVybGlzZW5zaSBNSVQKc2VwZXJ0aSByZXBvIGluaS4KCnwgRmlsZSB8IFVrdXJhbiB8IEtldGVyYW5nYW4gfAp8IC0tLSB8IC0tLSB8IC0tLSB8CnwgYGljb24ucG5nYCB8IDEwMjTDlzEwMjQgfCBJa29uIGFwbGlrYXNpIChrZXBhbGEgTWlzdGVyIE93bCkgfAp8IGBhZGFwdGl2ZS1pY29uLnBuZ2AgfCAxMDI0w5cxMDI0IHwgSWtvbiBBbmRyb2lkIGFkYXB0aXZlICh0cmFuc3BhcmFuKSB8CnwgYHNwbGFzaC5wbmdgIHwgMTI4NMOXMjc3OCB8IExheWFyIHBlbWJ1a2EgKGxvZ28gKyAiWmVpdHBsYW4iKSB8CnwgYGZhdmljb24ucG5nYCB8IDI1NsOXMjU2IHwgSWtvbiB3ZWIgKGRpcGFrYWkgYGV4cG8gc3RhcnQgLS13ZWJgKSB8CgpUZWtzIGRpIHNwbGFzaCBtZW1ha2FpIGZvbnQgRGVqYVZ1IFNhbnMgQm9sZCAoZm9udCBiZWJhcywgYmVyYmFzaXMKQml0c3RyZWFtIFZlcmEpLiBTY3JpcHQgcGVtYnVhdCBwbGFjZWhvbGRlciBsYW1hIGFkYSBkaQpgc2NyaXB0cy9nZW5lcmF0ZS1hc3NldHMucHlgIGRhbiB0aWRhayBsYWdpIGRpcGFrYWkgdW50dWsgYXNldCBpbmkuCg==
+# Aset aplikasi
+
+Ikon & splash screen aplikasi memakai kepala Mister Owl asli dari
+landing page Zeitplan (`owl-logo.webp`), dibuat dari logo tersebut
+dengan latar biru elektrik #2668E8. Karya asli, berlisensi MIT
+seperti repo ini.
+
+| File | Ukuran | Keterangan |
+| --- | --- | --- |
+| `icon.png` | 1024×1024 | Ikon aplikasi (kepala Mister Owl) |
+| `adaptive-icon.png` | 1024×1024 | Ikon Android adaptive (transparan) |
+| `splash.png` | 1284×2778 | Layar pembuka (logo + "Zeitplan") |
+| `favicon.png` | 256×256 | Ikon web (dipakai `expo start --web`) |
+
+Teks di splash memakai font DejaVu Sans Bold (font bebas, berbasis
+Bitstream Vera). Script pembuat placeholder lama ada di
+`scripts/generate-assets.py` dan tidak lagi dipakai untuk aset ini.
