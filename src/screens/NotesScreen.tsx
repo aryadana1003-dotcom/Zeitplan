@@ -1,16 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Lock, NotebookPen, Plus, RotateCcw, Trash2, Unlock } from 'lucide-react-native';
+import { Lock, NotebookPen, Plus, RotateCcw, Trash2 } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
-import { hashPattern, verifyPattern } from '../lib/pattern';
+import { verifyPattern } from '../lib/pattern';
 import { formatDateShort } from '../lib/dates';
 import type { NoteItem } from '../types';
 import {
@@ -24,33 +24,45 @@ import {
 } from '../components/ui';
 import PatternLock from '../components/PatternLock';
 
-type EditorState = { note: NoteItem | null };
+/** Thumbnail foto pertama catatan — foto yang sudah dihapus dari
+ *  galeri disembunyikan saja (tidak crash). */
+function NotePhotoThumb({ uri }: { uri: string }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) return null;
+  return (
+    <Image
+      source={{ uri }}
+      style={styles.notePhoto}
+      onError={() => setBroken(true)}
+    />
+  );
+}
 
 /**
  * Catatan ala aplikasi Catatan bawaan Android: grid kartu (judul, cuplikan,
  * tanggal, topik), warna mengikuti tema Zeitplan. Catatan bisa dikunci
  * dengan pola; catatan yang dihapus masuk ke Sampah (30 hari).
+ *
+ * Sejak revisi 2026-12-08, mengetik catatan TIDAK LAGI di pop-up —
+ * tombol "Catatan baru" dan kartu catatan membuka HALAMAN EDITOR
+ * SENDIRI (NoteEditorScreen, layar penuh) supaya area mengetik lebih
+ * luas, lengkap dengan lampiran foto.
  */
-export default function NotesScreen() {
+export default function NotesScreen({
+  onOpenEditor,
+}: {
+  onOpenEditor: (note: NoteItem | null) => void;
+}) {
   const {
     state,
     account,
-    addNote,
-    updateNote,
-    deleteNote,
     restoreNote,
     deleteNoteForever,
-    toggleNoteLock,
-    setPatternHash,
   } = useZeitplan();
   const { theme } = useTheme();
   const [topicFilter, setTopicFilter] = useState<string>('Semua');
   const [view, setView] = useState<'list' | 'trash'>('list');
-  const [editor, setEditor] = useState<EditorState | null>(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editTopic, setEditTopic] = useState('');
-  const [editBody, setEditBody] = useState('');
-  const [patternFor, setPatternFor] = useState<{ note: NoteItem; mode: 'create' | 'verify' } | null>(null);
+  const [patternFor, setPatternFor] = useState<{ note: NoteItem } | null>(null);
   const [unlockedIds, setUnlockedIds] = useState<Set<string>>(new Set());
 
   const activeNotes = useMemo(
@@ -75,71 +87,30 @@ export default function NotesScreen() {
     [activeNotes, topicFilter],
   );
 
-  const openEditor = (note: NoteItem | null) => {
-    setEditTitle(note?.title ?? '');
-    setEditTopic(note?.topic ?? '');
-    setEditBody(note?.body ?? '');
-    setEditor({ note });
-  };
-
-  const saveEditor = () => {
-    if (!editor) return;
-    if (editor.note) {
-      updateNote(editor.note.id, { title: editTitle, body: editBody, topic: editTopic });
-    } else {
-      addNote(editTitle, editBody, editTopic);
-    }
-    setEditor(null);
-  };
-
   const openNote = (note: NoteItem) => {
     if (note.locked && !unlockedIds.has(note.id)) {
-      setPatternFor({ note, mode: 'verify' });
+      setPatternFor({ note });
       return;
     }
-    openEditor(note);
+    onOpenEditor(note);
   };
 
   const onPatternComplete = (dots: number[]) => {
     if (!patternFor) return;
-    const { note, mode } = patternFor;
-    if (mode === 'verify') {
-      if (verifyPattern(dots, account?.patternHash ?? null)) {
-        setUnlockedIds((s) => new Set(s).add(note.id));
-        setPatternFor(null);
-        openEditor(note);
-      } else {
-        Alert.alert('Pola salah', 'Pola yang dimasukkan tidak cocok. Coba lagi.');
-      }
-      return;
+    if (verifyPattern(dots, account?.patternHash ?? null)) {
+      setUnlockedIds((s) => new Set(s).add(patternFor.note.id));
+      const note = patternFor.note;
+      setPatternFor(null);
+      onOpenEditor(note);
+    } else {
+      Alert.alert('Pola salah', 'Pola yang dimasukkan tidak cocok. Coba lagi.');
     }
-    // mode create: simpan hash pola, lalu kunci catatan
-    setPatternHash(hashPattern(dots));
-    toggleNoteLock(note.id, true);
-    setPatternFor(null);
-    Alert.alert('Catatan dikunci', 'Catatan ini sekarang terkunci dengan polamu.');
-  };
-
-  const onLockPress = (note: NoteItem) => {
-    if (note.locked) {
-      toggleNoteLock(note.id, false);
-      return;
-    }
-    if (!account?.patternHash) {
-      setPatternFor({ note, mode: 'create' });
-      return;
-    }
-    toggleNoteLock(note.id, true);
-  };
-
-  const inputStyle = {
-    backgroundColor: theme.inputBg,
-    borderColor: theme.border,
-    color: theme.text,
   };
 
   const noteCard = (n: NoteItem) => {
     const locked = !!n.locked && !unlockedIds.has(n.id);
+    const firstPhoto = n.photos?.[0];
+    const photoCount = n.photos?.length ?? 0;
     return (
       <TouchableOpacity
         key={n.id}
@@ -158,6 +129,7 @@ export default function NotesScreen() {
           </>
         ) : (
           <>
+            {firstPhoto ? <NotePhotoThumb uri={firstPhoto} /> : null}
             <Text style={[styles.noteTitle, { color: theme.text }]} numberOfLines={2}>
               {n.title}
             </Text>
@@ -167,8 +139,9 @@ export default function NotesScreen() {
             <View style={styles.noteFoot}>
               <Text style={[styles.noteMeta, { color: theme.muted }]}>
                 {n.topic} · {formatDateShort(n.updatedAt)}
+                {photoCount > 1 ? ` · ${photoCount} foto` : ''}
               </Text>
-              {n.locked ? <Lock size={14} color={BLUE} /> : null}
+              {n.locked ? <Lock size={14} color={theme.accent} /> : null}
             </View>
           </>
         )}
@@ -215,10 +188,10 @@ export default function NotesScreen() {
                 </View>
                 <View style={styles.trashActions}>
                   <TouchableOpacity
-                    style={[styles.trashAction, { backgroundColor: theme.blueSoft }]}
+                    style={[styles.trashAction, { backgroundColor: '#DBEAFE' }]}
                     onPress={() => restoreNote(n.id)}>
-                    <RotateCcw size={14} color={BLUE} />
-                    <Text style={[styles.trashActionText, { color: BLUE }]}>Pulihkan</Text>
+                    <RotateCcw size={14} color="#1D4ED8" />
+                    <Text style={[styles.trashActionText, { color: '#1D4ED8' }]}>Pulihkan</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.trashAction, { backgroundColor: '#FEE2E2' }]}
@@ -261,7 +234,7 @@ export default function NotesScreen() {
             <PrimaryButton
               label="Catatan baru"
               icon={<Plus size={18} color="#fff" />}
-              onPress={() => openEditor(null)}
+              onPress={() => onOpenEditor(null)}
             />
           </View>
 
@@ -278,67 +251,12 @@ export default function NotesScreen() {
       )}
       <View style={{ height: 24 }} />
 
-      {/* Editor catatan */}
-      <CenteredModal visible={editor !== null} onClose={() => setEditor(null)}>
-        <Text style={[styles.modalTitle, { color: theme.text }]}>
-          {editor?.note ? 'Ubah catatan' : 'Catatan baru'}
-        </Text>
-        <TextInput
-          style={[styles.input, inputStyle]}
-          placeholder="Judul catatan"
-          placeholderTextColor={theme.muted}
-          value={editTitle}
-          onChangeText={setEditTitle}
-        />
-        <TextInput
-          style={[styles.input, inputStyle]}
-          placeholder="Topik (contoh: Belajar, Proyek)"
-          placeholderTextColor={theme.muted}
-          value={editTopic}
-          onChangeText={setEditTopic}
-        />
-        <TextInput
-          style={[styles.input, styles.bodyInput, inputStyle]}
-          placeholder="Tulis catatanmu di sini..."
-          placeholderTextColor={theme.muted}
-          value={editBody}
-          onChangeText={setEditBody}
-          multiline
-        />
-        <PrimaryButton label="Simpan catatan" onPress={saveEditor} />
-        {editor?.note ? (
-          <View style={styles.editorActions}>
-            <TouchableOpacity
-              style={[styles.editorAction, { backgroundColor: theme.chipBg }]}
-              onPress={() => onLockPress(editor.note!)}>
-              {editor.note.locked ? (
-                <Unlock size={16} color={BLUE} />
-              ) : (
-                <Lock size={16} color={BLUE} />
-              )}
-              <Text style={[styles.editorActionText, { color: theme.text }]}>
-                {editor.note.locked ? 'Buka kunci' : 'Kunci dengan pola'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.editorAction, { backgroundColor: '#FEE2E2' }]}
-              onPress={() => {
-                deleteNote(editor.note!.id);
-                setEditor(null);
-              }}>
-              <Trash2 size={16} color={theme.danger} />
-              <Text style={[styles.editorActionText, { color: theme.danger }]}>Hapus</Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
-      </CenteredModal>
-
       {/* Pola kunci */}
       <CenteredModal visible={patternFor !== null} onClose={() => setPatternFor(null)}>
         {patternFor ? (
           <PatternLock
-            mode={patternFor.mode}
-            title={patternFor.mode === 'create' ? 'Buat pola kunci' : 'Buka catatan terkunci'}
+            mode="verify"
+            title="Buka catatan terkunci"
             onComplete={onPatternComplete}
             onCancel={() => setPatternFor(null)}
           />
@@ -390,28 +308,9 @@ const styles = StyleSheet.create({
     padding: 14,
     width: '48%',
   },
+  notePhoto: { borderRadius: 10, height: 90, width: '100%' },
   noteTitle: { fontSize: 15, fontFamily: FONT.bold },
   noteSnippet: { fontFamily: FONT.regular, fontSize: 13, lineHeight: 18 },
   noteFoot: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 'auto' },
   noteMeta: { fontFamily: FONT.regular, fontSize: 11, marginTop: 2 },
-  modalTitle: { fontSize: 17, fontFamily: FONT.bold, marginBottom: 12 },
-  input: {
-    borderRadius: 10,
-    borderWidth: 1,
-    marginBottom: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  bodyInput: { minHeight: 140, textAlignVertical: 'top' },
-  editorActions: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  editorAction: {
-    alignItems: 'center',
-    borderRadius: 10,
-    flex: 1,
-    flexDirection: 'row',
-    gap: 6,
-    justifyContent: 'center',
-    paddingVertical: 11,
-  },
-  editorActionText: { fontFamily: FONT.bold, fontSize: 13 },
 });
