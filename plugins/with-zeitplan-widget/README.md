@@ -1,7 +1,7 @@
 # Widget layar beranda Zeitplan (Android)
 
-Config plugin Expo yang menambahkan widget layar beranda Android bergaya
-liquid glass gelap ke aplikasi Zeitplan. Widget menampilkan tanggal hari
+Config plugin Expo yang menambahkan widget layar beranda Android berlatar
+gradasi biru solid ke aplikasi Zeitplan. Widget menampilkan tanggal hari
 ini, jumlah acara, dan 3 agenda/tugas terdekat. Ketuk widget membuka
 aplikasi.
 
