@@ -9,8 +9,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
+import { requestNotificationPermission } from './src/lib/notifications';
 import { useFonts } from 'expo-font';
 import {
   PlusJakartaSans_400Regular,
@@ -141,8 +141,8 @@ function Shell() {
           text: 'Aktifkan notifikasi',
           onPress: async () => {
             try {
-              const res = await Notifications.requestPermissionsAsync();
-              setNotifPrompted(res.status === 'granted');
+              const status = await requestNotificationPermission();
+              setNotifPrompted(status === 'granted');
             } catch {
               setNotifPrompted(false);
             }
