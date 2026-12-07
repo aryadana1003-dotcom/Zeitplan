@@ -11,6 +11,7 @@ import { NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
 import { formatDateShort } from '../lib/dates';
 import {
+  FONT,
   BLUE,
   Card,
   EmptyState,
@@ -184,7 +185,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  topicText: { fontWeight: '700' },
+  topicText: { fontFamily: FONT.bold },
   form: { marginTop: 12 },
   input: {
     borderRadius: 10,
@@ -196,11 +197,11 @@ const styles = StyleSheet.create({
   bodyInput: { minHeight: 90, textAlignVertical: 'top' },
   noteCard: { marginTop: 12, padding: 14 },
   noteHead: { alignItems: 'flex-start', flexDirection: 'row' },
-  noteTitle: { fontSize: 15, fontWeight: '700' },
-  noteMeta: { fontSize: 12, marginTop: 2 },
-  noteBody: { fontSize: 13, lineHeight: 19, marginTop: 8 },
+  noteTitle: { fontSize: 15, fontFamily: FONT.bold },
+  noteMeta: { fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
+  noteBody: { fontFamily: FONT.regular, fontSize: 13, lineHeight: 19, marginTop: 8 },
   editButton: { alignItems: 'center', flexDirection: 'row', gap: 3, paddingHorizontal: 4 },
-  edit: { color: BLUE, fontSize: 13, fontWeight: '700' },
+  edit: { color: BLUE, fontSize: 13, fontFamily: FONT.bold },
   deleteButton: { alignItems: 'center', flexDirection: 'row', gap: 4, marginTop: 10 },
-  deleteText: { fontSize: 12, fontWeight: '700' },
+  deleteText: { fontSize: 12, fontFamily: FONT.bold },
 });
