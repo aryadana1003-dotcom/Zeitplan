@@ -25,6 +25,8 @@ import type {
 const STORAGE_KEY = '@zeitplan/v1';
 const THEME_KEY = '@zeitplan/theme-mode';
 const ACCOUNT_KEY = '@zeitplan/account';
+/** Penanda migrasi tema satu kali (lihat pemakaian di bawah). */
+const THEME_MIGRATED_KEY = '@zeitplan/theme-migrated-dark-default';
 
 /** Username hanya boleh diganti 1x per 7 hari. */
 const USERNAME_CHANGE_DAYS = 7;
@@ -142,7 +144,7 @@ const EMPTY_STATE: ZeitplanState = {
 
 function parseThemeMode(raw: string | null): ThemeMode {
   if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
-  return 'system';
+  return 'dark';
 }
 
 /** Hapus permanen catatan Sampah yang sudah lebih dari 30 hari. */
@@ -156,7 +158,7 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [themeMode, setThemeModeState] = useState<ThemeMode>('system');
+  const [themeMode, setThemeModeState] = useState<ThemeMode>('dark');
   const [systemScheme, setSystemScheme] = useState<'light' | 'dark' | null>(
     Appearance.getColorScheme(),
   );
@@ -181,10 +183,25 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     })();
     (async () => {
       try {
-        const raw = await AsyncStorage.getItem(THEME_KEY);
-        setThemeModeState(parseThemeMode(raw));
+        // Migrasi SATU KALI (ronde perbaikan desain 2026-12-07): tema
+        // default berubah dari 'system' menjadi 'dark', supaya tampilan
+        // pertama yang dilihat adalah liquid glass navy glossy seperti
+        // referensi. Tanpa migrasi ini, HP yang sudah menyimpan mode lama
+        // ('system'/'light') tidak akan ikut berubah hanya karena
+        // default-nya diganti. Setelah migrasi, pilihan pengguna
+        // dihormati penuh — kalau ia memilih Terang/Sistem di Pengaturan,
+        // pilihan itu tetap berlaku dan tidak ditimpa lagi.
+        const migrated = await AsyncStorage.getItem(THEME_MIGRATED_KEY);
+        if (!migrated) {
+          setThemeModeState('dark');
+          await AsyncStorage.setItem(THEME_KEY, 'dark');
+          await AsyncStorage.setItem(THEME_MIGRATED_KEY, '1');
+        } else {
+          const raw = await AsyncStorage.getItem(THEME_KEY);
+          setThemeModeState(parseThemeMode(raw));
+        }
       } catch {
-        // biarkan default 'system'
+        // biarkan default 'dark'
       }
     })();
     (async () => {
