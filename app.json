@@ -6,6 +6,7 @@
         "foregroundImage": "./assets/adaptive-icon.png"
       },
       "package": "id.my.zeitplan.app",
+      "softwareKeyboardLayoutMode": "resize",
       "versionCode": 1
     },
     "extra": {
@@ -25,7 +26,9 @@
     "newArchEnabled": true,
     "orientation": "portrait",
     "plugins": [
-      "expo-font"
+      "expo-font",
+      "expo-sharing",
+      "./plugins/with-zeitplan-widget/withZeitplanWidget"
     ],
     "scheme": "zeitplan",
     "slug": "zeitplan",
