@@ -9,28 +9,29 @@ model, atau data proprietary / berlisensi tertutup di repo ini.
 
 | Pustaka | Versi | Lisensi | Sumber |
 | --- | --- | --- | --- |
-| expo | ~52.0.0 | MIT | https://github.com/expo/expo |
-| react | 18.3.1 | MIT | https://github.com/facebook/react |
-| react-native | 0.76.5 | MIT | https://github.com/facebook/react-native |
-| @react-native-async-storage/async-storage | 1.24.0 | MIT | https://github.com/react-native-async-storage/async-storage |
-| expo-status-bar | ~2.0.0 | MIT | https://github.com/expo/expo (paket `expo-status-bar`) |
-| react-native-safe-area-context | 4.12.0 | MIT | https://github.com/th3rdwave/react-native-safe-area-context |
+| expo | ^58.0.0 | MIT | https://github.com/expo/expo |
+| expo-asset | ~58.0.21 | MIT | https://github.com/expo/expo (paket `expo-asset`) |
+| react | 19.3.0 | MIT | https://github.com/facebook/react |
+| react-native | 0.88.1 | MIT | https://github.com/facebook/react-native |
+| @react-native-async-storage/async-storage | 2.2.0 | MIT | https://github.com/react-native-async-storage/async-storage |
+| expo-status-bar | ~58.0.5 | MIT | https://github.com/expo/expo (paket `expo-status-bar`) |
+| react-native-safe-area-context | ~5.11.1 | MIT | https://github.com/th3rdwave/react-native-safe-area-context |
 
 ## Pustaka pengembangan (devDependencies)
 
 | Pustaka | Versi | Lisensi | Sumber |
 | --- | --- | --- | --- |
-| typescript | ~5.3.3 | Apache-2.0 | https://github.com/microsoft/TypeScript |
+| typescript | ~5.9.2 | Apache-2.0 | https://github.com/microsoft/TypeScript |
 | @babel/core | ^7.25.2 | MIT | https://github.com/babel/babel |
-| @types/react | ~18.3.12 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
+| @types/react | ~19.3.0 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
 | @types/react-native | ^0.73.0 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped |
-| babel-preset-expo (dibawa oleh `expo`) | — | MIT | https://github.com/expo/expo |
+| babel-preset-expo | ~58.0.0 | MIT | https://github.com/expo/expo |
 
 ## Perkakas build & CI
 
 | Perkakas | Lisensi | Sumber |
 | --- | --- | --- |
-| Node.js 20+ | MIT | https://github.com/nodejs/node |
+| Node.js 22.13+ (SDK 58) | MIT | https://github.com/nodejs/node |
 | EAS Build / EAS CLI (opsional, untuk build APK) | MIT (CLI sumber terbuka) | https://github.com/expo/eas-cli |
 | GitHub Actions (`actions/checkout@v4`, `actions/setup-node@v4`) | MIT | https://github.com/actions/checkout, https://github.com/actions/setup-node |
 
