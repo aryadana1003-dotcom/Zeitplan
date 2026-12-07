@@ -48,7 +48,7 @@ export default function SettingsScreen({
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
         <Card style={styles.card}>
           <View style={styles.head}>
-            <Bell size={20} color={BLUE} />
+            <Bell size={20} color={theme.accent} />
             <Text style={[styles.title, { color: theme.text }]}>Notifikasi</Text>
           </View>
           <Text style={[styles.body, { color: theme.muted }]}>
@@ -92,7 +92,7 @@ export default function SettingsScreen({
 
         <Card style={styles.card}>
           <TouchableOpacity style={styles.widgetRow} onPress={onOpenWidget}>
-            <LayoutGrid size={20} color={BLUE} />
+            <LayoutGrid size={20} color={theme.accent} />
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: theme.text }]}>Widget layar beranda</Text>
               <Text style={[styles.body, { color: theme.muted }]}>
