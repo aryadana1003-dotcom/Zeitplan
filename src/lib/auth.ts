@@ -15,8 +15,8 @@
  */
 
 import Constants from 'expo-constants';
-import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
+import type * as GoogleType from 'expo-auth-session/providers/google';
 
 export interface GoogleProfile {
   name: string;
@@ -70,6 +70,17 @@ export function getGoogleConfig(): GoogleConfig {
  */
 export function useGoogleAuth() {
   const config = getGoogleConfig();
+  // Provider Google di-require MALAS di sini, bukan di-import di atas.
+  // `expo-auth-session/providers/google` meng-import `expo-application`
+  // di baris pertamanya, dan `expo-application` memanggil native module
+  // `ExpoApplication` saat modulnya dimuat. Di Expo Go modul native itu
+  // tidak selalu ada — memuatnya di startup membuat seluruh aplikasi
+  // crash ("Cannot find native module 'ExpoApplication'") sebelum layar
+  // login sempat tampil. Hook ini hanya dipanggil bila client ID sudah
+  // terisi (lihat LoginScreen), jadi require di bawah hanya berjalan
+  // saat login Google benar-benar dipakai, di build yang memang punya
+  // modul native-nya.
+  const Google = require('expo-auth-session/providers/google') as typeof GoogleType;
   const [request, response, promptAsync] = Google.useAuthRequest({
     webClientId: config.webClientId || undefined,
     androidClientId: config.androidClientId || undefined,
