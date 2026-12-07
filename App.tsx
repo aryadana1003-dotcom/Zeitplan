@@ -55,6 +55,18 @@ type SubPage = ProfilePage | 'licenses' | 'widget';
 
 const TAB_BAR_PADDING_X = 6;
 const TAB_BAR_HEIGHT = 76;
+/** Gelembung tab aktif: pill horizontal mengikuti konten (ikon + label). */
+const PILL_HEIGHT = 48;
+/** Perkiraan lebar pill (ikon 22 + gap 6 + label + padding 28) sebelum
+ *  lebar konten terukur lewat onLayout — supaya pill langsung tampil
+ *  dan tidak sempat berukuran 0 saat pertama render. */
+const PILL_WIDTH_ESTIMATE: Record<TabKey, number> = {
+  today: 96,
+  schedule: 92,
+  tasks: 90,
+  notes: 98,
+  profile: 92,
+};
 
 function Shell() {
   const [tab, setTab] = useState<TabKey>('today');
@@ -66,11 +78,18 @@ function Shell() {
   const { account, authReady, loginGuest, loginGoogle, setNotifPrompted } = useZeitplan();
   const notifAskedRef = useRef(false);
 
-  // --- Navbar liquid glass: gelembung kaca yang berpindah mengikuti tab aktif ---
+  // --- Navbar liquid glass: gelembung kaca (pill horizontal) yang
+  // berpindah mengikuti tab aktif. Pill mengikuti LEBAR KONTEN tab aktif
+  // (ikon + label), BUKAN lebar satu slot tab — pill selebar slot
+  // (dulu: tinggi 64px × lebar ~55px) jadi lingkaran raksasa yang
+  // menelan label ("Hari Ini" terpotong jadi "Hari In").
   const [barWidth, setBarWidth] = useState(0);
   const tabWidth = barWidth > 0 ? (barWidth - TAB_BAR_PADDING_X * 2) / TABS.length : 0;
   const activeIndex = TABS.findIndex((t) => t.key === tab);
-  const pillX = useRef(new Animated.Value(0)).current;
+  // Lebar konten (ikon + label) tab aktif, diukur lewat onLayout.
+  const [measuredWidths, setMeasuredWidths] = useState<Partial<Record<TabKey, number>>>({});
+  const pillLeft = useRef(new Animated.Value(0)).current;
+  const pillWidth = useRef(new Animated.Value(PILL_WIDTH_ESTIMATE.today)).current;
   const dragX = useRef(new Animated.Value(0)).current;
   const pillScale = useRef(new Animated.Value(1)).current;
   // Ref untuk PanResponder (dibuat sekali) supaya callback-nya selalu
@@ -79,16 +98,41 @@ function Shell() {
   const tabWidthRef = useRef(0);
   activeIndexRef.current = activeIndex;
 
+  // Posisi X dan lebar pill dihitung dari slot tab aktif + lebar konten,
+  // lalu dianimasikan keduanya dengan spring saat pindah tab. Pill
+  // dijepit (clamp) di dalam bar supaya tidak terpotong tepi bar pada
+  // tab pertama/terakhir — label tetap tertutup penuh oleh pill.
   useEffect(() => {
     tabWidthRef.current = tabWidth;
-    if (tabWidth <= 0) return;
-    Animated.spring(pillX, {
-      toValue: activeIndex * tabWidth,
-      friction: 8,
-      tension: 90,
-      useNativeDriver: true,
-    }).start();
-  }, [activeIndex, tabWidth, pillX]);
+    if (tabWidth <= 0 || barWidth <= 0) return;
+    const contentWidth = measuredWidths[tab] ?? 0;
+    const targetWidth =
+      contentWidth > 0 ? contentWidth + 28 : PILL_WIDTH_ESTIMATE[tab];
+    const slotCenter = TAB_BAR_PADDING_X + tabWidth * activeIndex + tabWidth / 2;
+    const targetLeft = Math.max(
+      TAB_BAR_PADDING_X,
+      Math.min(
+        slotCenter - targetWidth / 2,
+        barWidth - TAB_BAR_PADDING_X - targetWidth,
+      ),
+    );
+    Animated.parallel([
+      Animated.spring(pillLeft, {
+        toValue: targetLeft,
+        friction: 9,
+        tension: 110,
+        useNativeDriver: true,
+      }),
+      // Lebar BUKAN properti transform/opacity, jadi TIDAK bisa pakai
+      // native driver — harus JS driver, kalau tidak animasinya error.
+      Animated.spring(pillWidth, {
+        toValue: targetWidth,
+        friction: 9,
+        tension: 110,
+        useNativeDriver: false,
+      }),
+    ]).start();
+  }, [activeIndex, tabWidth, barWidth, tab, measuredWidths, pillLeft, pillWidth]);
 
   const pressPill = (to: number) => {
     Animated.sequence([
@@ -291,15 +335,17 @@ function Shell() {
             { backgroundColor: theme.tabBar, borderColor: theme.glassBorder },
           ]}
           onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}>
-          {/* Gelembung kaca tab aktif — berpindah dengan animasi spring */}
+          {/* Gelembung kaca tab aktif — pill horizontal mengikuti konten,
+              berpindah + berubah lebar dengan animasi spring */}
           {tabWidth > 0 ? (
             <Animated.View
               style={[
                 styles.tabPill,
                 {
-                  width: tabWidth - 8,
+                  height: PILL_HEIGHT,
+                  width: pillWidth,
                   transform: [
-                    { translateX: Animated.add(pillX, dragX) },
+                    { translateX: Animated.add(pillLeft, dragX) },
                     { scale: pillScale },
                   ],
                 },
@@ -327,14 +373,31 @@ function Shell() {
                 delayLongPress={220}
                 accessibilityLabel={t.label}
                 accessibilityState={{ selected: active }}>
-                <TabIcon
-                  tab={t.key}
-                  size={24}
-                  color={active ? '#fff' : theme.inactive}
-                />
-                {active ? (
-                  <Text style={styles.tabLabelActive}>{t.label}</Text>
-                ) : null}
+                {/* Lebar konten tab aktif diukur di sini (ikon + label),
+                    supaya pill tahu selebar apa ia harus mengembang. */}
+                <View
+                  style={styles.tabContent}
+                  onLayout={
+                    active
+                      ? (e) => {
+                          const w = e.nativeEvent.layout.width;
+                          if (w > 0 && measuredWidths[t.key] !== w) {
+                            setMeasuredWidths((prev) => ({ ...prev, [t.key]: w }));
+                          }
+                        }
+                      : undefined
+                  }>
+                  <TabIcon
+                    tab={t.key}
+                    size={22}
+                    color={active ? '#fff' : theme.inactive}
+                  />
+                  {active ? (
+                    <Text style={styles.tabLabelActive} numberOfLines={1}>
+                      {t.label}
+                    </Text>
+                  ) : null}
+                </View>
               </TouchableOpacity>
             );
           })}
@@ -407,12 +470,11 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
   },
   tabPill: {
-    borderRadius: 32,
-    height: TAB_BAR_HEIGHT - 12,
-    left: TAB_BAR_PADDING_X + 4,
+    borderRadius: PILL_HEIGHT / 2,
+    left: 0,
     overflow: 'hidden',
     position: 'absolute',
-    top: 6,
+    top: (TAB_BAR_HEIGHT - PILL_HEIGHT) / 2,
     elevation: 4,
     shadowColor: '#03195b',
     shadowOffset: { height: 3, width: 0 },
@@ -423,11 +485,14 @@ const styles = StyleSheet.create({
   tabButton: {
     alignItems: 'center',
     flex: 1,
-    flexDirection: 'row',
-    gap: 6,
     height: TAB_BAR_HEIGHT - 12,
     justifyContent: 'center',
     zIndex: 1,
+  },
+  tabContent: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
   },
   tabLabelActive: { color: '#fff', fontSize: 12, fontFamily: FONT.bold },
 });
