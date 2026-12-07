@@ -24,6 +24,21 @@ export default function StorageScreen({ onBack }: { onBack: () => void }) {
     }
   };
 
+  // "Muat ulang data contoh" MENGGANTI semua data user dengan data
+  // contoh — tindakan destruktif, jadi harus ada konfirmasi dulu
+  // (sebelumnya langsung jalan tanpa konfirmasi, tidak seperti
+  // "Hapus semua data" — bug 2026-12-08).
+  const confirmReset = () => {
+    Alert.alert(
+      'Muat ulang data contoh?',
+      'Semua data kamu saat ini akan diganti dengan data contoh. Tindakan ini tidak bisa dibatalkan.',
+      [
+        { text: 'Batal', style: 'cancel' },
+        { text: 'Ya, muat ulang', style: 'destructive', onPress: resetToSample },
+      ],
+    );
+  };
+
   const confirmClear = () => {
     Alert.alert(
       'Hapus semua data?',
@@ -63,7 +78,7 @@ export default function StorageScreen({ onBack }: { onBack: () => void }) {
             <Copy size={16} color={theme.accent} />
             <Text style={[styles.actionText, { color: theme.accent }]}>Salin data (JSON) ke clipboard</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.actionButton} onPress={resetToSample}>
+          <TouchableOpacity style={styles.actionButton} onPress={confirmReset}>
             <RotateCcw size={16} color={theme.accent} />
             <Text style={[styles.actionText, { color: theme.accent }]}>Muat ulang data contoh</Text>
           </TouchableOpacity>
