@@ -244,6 +244,14 @@ export const LICENSE_GROUPS: LicenseGroup[] = [
         licenseSummary: MIT_SUMMARY,
       },
       {
+        name: 'expo-image-manipulator',
+        version: '^58.0.16',
+        license: 'MIT',
+        source: 'https://github.com/expo/expo',
+        description: 'Mengonversi gambar QRIS Traktir admin dari JPG ke PNG saat disimpan ke galeri.',
+        licenseSummary: MIT_SUMMARY,
+      },
+      {
         name: 'typescript',
         version: '~5.9.2',
         license: 'Apache-2.0',
