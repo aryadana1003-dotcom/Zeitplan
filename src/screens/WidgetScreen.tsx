@@ -98,7 +98,7 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
 
         <Card style={styles.card}>
           <View style={styles.noteRow}>
-            <Info size={20} color={BLUE} />
+            <Info size={20} color={theme.accent} />
             <Text style={[styles.noteTitle, { color: theme.text }]}>
               Hanya berfungsi di APK hasil build
             </Text>
@@ -119,7 +119,7 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
 
         <Card style={styles.card}>
           <View style={styles.noteRow}>
-            <LayoutGrid size={20} color={BLUE} />
+            <LayoutGrid size={20} color={theme.accent} />
             <Text style={[styles.noteTitle, { color: theme.text }]}>
               Cara menambah ke layar beranda
             </Text>
