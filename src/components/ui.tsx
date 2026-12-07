@@ -8,10 +8,10 @@ import {
 import { Check } from 'lucide-react-native';
 import { CATEGORY_COLORS } from '../types';
 import type { Category, Priority } from '../types';
-import { BLUE, YELLOW } from '../lib/theme';
+import { BLUE, FONT, YELLOW } from '../lib/theme';
 import { useTheme } from '../lib/store';
 
-export { BLUE, YELLOW };
+export { BLUE, FONT, YELLOW };
 export const NAVY = '#0F1E3D';
 export const BG = '#F4F7FE';
 export const MUTED = '#64748B';
@@ -174,8 +174,8 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   sectionTitle: { marginBottom: 10, marginTop: 20 },
-  sectionTitleText: { fontSize: 18, fontWeight: '800' },
-  sectionSubtitle: { fontSize: 13, marginTop: 2 },
+  sectionTitleText: { fontSize: 18, fontFamily: FONT.bold },
+  sectionSubtitle: { fontFamily: FONT.regular, fontSize: 13, marginTop: 2 },
   chip: {
     alignItems: 'center',
     borderRadius: 999,
@@ -184,9 +184,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   chipDot: { borderRadius: 4, height: 8, marginRight: 5, width: 8 },
-  chipText: { fontSize: 11, fontWeight: '700' },
+  chipText: { fontSize: 11, fontFamily: FONT.bold },
   priority: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
-  priorityText: { fontSize: 11, fontWeight: '700' },
+  priorityText: { fontSize: 11, fontFamily: FONT.bold },
   button: {
     alignItems: 'center',
     backgroundColor: BLUE,
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: { opacity: 0.5 },
   buttonInner: { alignItems: 'center', flexDirection: 'row', gap: 6 },
-  buttonText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  buttonText: { color: '#fff', fontSize: 15, fontFamily: FONT.bold },
   checkbox: {
     alignItems: 'center',
     borderWidth: 2,
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   },
   empty: { alignItems: 'center', paddingVertical: 32 },
   emptyIcon: { alignItems: 'center', justifyContent: 'center' },
-  emptyEmoji: { fontSize: 40 },
-  emptyTitle: { fontSize: 16, fontWeight: '700', marginTop: 8 },
-  emptySubtitle: { fontSize: 13, marginTop: 4, textAlign: 'center' },
+  emptyEmoji: { fontFamily: FONT.regular, fontSize: 40 },
+  emptyTitle: { fontSize: 16, fontFamily: FONT.bold, marginTop: 8 },
+  emptySubtitle: { fontFamily: FONT.regular, fontSize: 13, marginTop: 4, textAlign: 'center' },
 });
