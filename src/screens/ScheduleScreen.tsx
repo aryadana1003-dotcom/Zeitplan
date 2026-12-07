@@ -50,6 +50,7 @@ import {
   PrimaryButton,
   PriorityBadge,
   SectionTitle,
+  TAB_BAR_CLEARANCE,
 } from '../components/ui';
 import { TimeField } from '../components/pickers';
 
@@ -570,7 +571,7 @@ export default function ScheduleScreen() {
           Ketuk tanggal untuk melihat agenda · Titik biru = deadline tugas · Titik hijau = ada agenda
         </Text>
       </Card>
-      <View style={{ height: 24 }} />
+      <View style={{ height: TAB_BAR_CLEARANCE }} />
 
       {/* Detail tanggal: daftar agenda + tombol tambah */}
       <CenteredModal visible={dayDetail !== null} onClose={() => setDayDetail(null)}>
