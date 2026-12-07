@@ -1,6 +1,6 @@
 import React from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { ChevronRight, HandHeart, Scale, Send, Music2 } from 'lucide-react-native';
+import { Camera, ChevronRight, HandHeart, Scale, Send, Music2 } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
 import { BLUE, Card, FONT, OwlImage, SubPageHeader } from '../components/ui';
 
@@ -87,6 +87,14 @@ export default function AboutScreen({
             onPress={() => openLink('https://t.me/aryaxdevz', 'Telegram')}>
             <Send size={18} color={BLUE} />
             <Text style={[styles.socialText, { color: theme.text }]}>Telegram: t.me/aryaxdevz</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.socialRow}
+            onPress={() =>
+              openLink('https://www.instagram.com/aryaxrya?dmpr=Y2huMzd6eHYwNmVi', 'Instagram')
+            }>
+            <Camera size={18} color={BLUE} />
+            <Text style={[styles.socialText, { color: theme.text }]}>Instagram: @aryaxrya</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.socialRow}
