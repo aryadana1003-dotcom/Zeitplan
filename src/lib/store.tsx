@@ -121,7 +121,7 @@ interface StoreApi {
   /** Ubah agenda yang sudah ada (dipakai pop-up edit agenda). */
   updateAgenda: (id: string, patch: Partial<AgendaItem>) => void;
   deleteAgenda: (id: string) => void;
-  addNote: (title: string, body: string, topic: string) => void;
+  addNote: (title: string, body: string, topic: string, photos?: string[]) => void;
   updateNote: (id: string, patch: Partial<NoteItem>) => void;
   /** Hapus catatan -> pindah ke Sampah (bisa dipulihkan 30 hari). */
   deleteNote: (id: string) => void;
@@ -421,13 +421,14 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     setState((s) => ({ ...s, agenda: s.agenda.filter((a) => a.id !== id) }));
   }, []);
 
-  const addNote = useCallback((title: string, body: string, topic: string) => {
+  const addNote = useCallback((title: string, body: string, topic: string, photos?: string[]) => {
     const note: NoteItem = {
       id: uid(),
       title: title.trim() || 'Catatan baru',
       body,
       topic: topic.trim() || 'Umum',
       updatedAt: todayKey(),
+      photos: photos && photos.length > 0 ? photos : undefined,
       locked: false,
       deletedAt: null,
     };
