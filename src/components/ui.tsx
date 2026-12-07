@@ -22,6 +22,14 @@ import { useTheme } from '../lib/store';
 
 export { BLUE, BLUE_LIGHT, FONT, YELLOW };
 /**
+ * Jarak bawah yang harus disediakan tiap layar tab (Beranda, Jadwal,
+ * Tugas, Catatan, Profil) di akhir ScrollView-nya, supaya item paling
+ * bawah bisa di-scroll sampai kelihatan penuh DI ATAS navbar yang
+ * mengambang (navbar: tinggi 72 + jarak bawah ~10 + safe-area + margin).
+ * 116px cukup untuk safe-area bawah sampai ~24px (navigasi gestur).
+ */
+export const TAB_BAR_CLEARANCE = 116;
+/**
  * Konstanta warna lama (NAVY/BG/MUTED/CARD/BORDER) sudah dihapus pada
  * ronde perbaikan desain 2026-12-07: semuanya sudah tidak dipakai di
  * layar mana pun, dan CARD = '#FFFFFF' adalah latar putih solid yang
