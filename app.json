@@ -1,1 +1,39 @@
-ewogICJleHBvIjogewogICAgImFuZHJvaWQiOiB7CiAgICAgICJhZGFwdGl2ZUljb24iOiB7CiAgICAgICAgImJhY2tncm91bmRDb2xvciI6ICIjMjY2OEU4IiwKICAgICAgICAiZm9yZWdyb3VuZEltYWdlIjogIi4vYXNzZXRzL2FkYXB0aXZlLWljb24ucG5nIgogICAgICB9LAogICAgICAicGFja2FnZSI6ICJpZC5teS56ZWl0cGxhbi5hcHAiLAogICAgICAidmVyc2lvbkNvZGUiOiAxCiAgICB9LAogICAgImV4dHJhIjogewogICAgICAiZWFzIjogewogICAgICAgICJwcm9qZWN0SWQiOiAiMDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAwIgogICAgICB9CiAgICB9LAogICAgImljb24iOiAiLi9hc3NldHMvaWNvbi5wbmciLAogICAgImlvcyI6IHsKICAgICAgImJ1aWxkTnVtYmVyIjogIjEuMC4wIiwKICAgICAgImJ1bmRsZUlkZW50aWZpZXIiOiAiaWQubXkuemVpdHBsYW4uYXBwIgogICAgfSwKICAgICJuYW1lIjogIlplaXRwbGFuIiwKICAgICJuZXdBcmNoRW5hYmxlZCI6IHRydWUsCiAgICAib3JpZW50YXRpb24iOiAicG9ydHJhaXQiLAogICAgInNjaGVtZSI6ICJ6ZWl0cGxhbiIsCiAgICAic2x1ZyI6ICJ6ZWl0cGxhbiIsCiAgICAic3BsYXNoIjogewogICAgICAiYmFja2dyb3VuZENvbG9yIjogIiMyNjY4RTgiLAogICAgICAiaW1hZ2UiOiAiLi9hc3NldHMvc3BsYXNoLnBuZyIsCiAgICAgICJyZXNpemVNb2RlIjogImNvbnRhaW4iCiAgICB9LAogICAgInVzZXJJbnRlcmZhY2VTdHlsZSI6ICJsaWdodCIsCiAgICAidmVyc2lvbiI6ICIxLjAuMCIsCiAgICAid2ViIjogewogICAgICAiYnVuZGxlciI6ICJtZXRybyIsCiAgICAgICJmYXZpY29uIjogIi4vYXNzZXRzL2Zhdmljb24ucG5nIiwKICAgICAgIm91dHB1dCI6ICJzdGF0aWMiCiAgICB9CiAgfQp9
+{
+  "expo": {
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#2668E8",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      },
+      "package": "id.my.zeitplan.app",
+      "versionCode": 1
+    },
+    "extra": {
+      "eas": {
+        "projectId": "00000000-0000-0000-0000-000000000000"
+      }
+    },
+    "icon": "./assets/icon.png",
+    "ios": {
+      "buildNumber": "1.0.0",
+      "bundleIdentifier": "id.my.zeitplan.app"
+    },
+    "name": "Zeitplan",
+    "newArchEnabled": true,
+    "orientation": "portrait",
+    "scheme": "zeitplan",
+    "slug": "zeitplan",
+    "splash": {
+      "backgroundColor": "#2668E8",
+      "image": "./assets/splash.png",
+      "resizeMode": "contain"
+    },
+    "userInterfaceStyle": "light",
+    "version": "1.0.0",
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png",
+      "output": "static"
+    }
+  }
+}
