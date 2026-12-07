@@ -25,6 +25,7 @@ import { BLUE_LIGHT, FONT } from './src/lib/theme';
 import { BLUE, AppBackground, OwlAvatar } from './src/components/ui';
 import { TabIcon } from './src/components/icons';
 import type { TabKey } from './src/components/icons';
+import StreakStatsModal from './src/components/StreakStatsModal';
 import TodayScreen from './src/screens/TodayScreen';
 import ScheduleScreen from './src/screens/ScheduleScreen';
 import TasksScreen from './src/screens/TasksScreen';
@@ -81,6 +82,13 @@ function Shell() {
   // Halaman editor catatan (layar penuh): null = tidak dibuka,
   // { note: null } = catatan baru, { note } = ubah catatan lama.
   const [noteEditor, setNoteEditor] = useState<{ note: NoteItem | null } | null>(null);
+  // Pop-up statistik streak (dibuka dari Beranda & Profil).
+  const [streakStatsOpen, setStreakStatsOpen] = useState(false);
+  // Permintaan filter Tugas dari luar (kartu "tugas selesai" di Profil).
+  const [tasksFilterRequest, setTasksFilterRequest] = useState<{
+    filter: 'semua' | 'belum' | 'selesai';
+    nonce: number;
+  } | null>(null);
   const [licensesReturn, setLicensesReturn] = useState<SubPage | null>(null);
   const [authStep, setAuthStep] = useState<'login' | 'guest-name'>('login');
   const insets = useSafeAreaInsets();
@@ -330,17 +338,35 @@ function Shell() {
     <AppBackground>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <View style={[styles.content, { paddingTop: insets.top + 10 }]}>
-        {tab === 'today' ? <TodayScreen onOpenProfile={() => setTab('profile')} /> : null}
+        {tab === 'today' ? (
+          <TodayScreen
+            onOpenProfile={() => setTab('profile')}
+            onOpenStreakStats={() => setStreakStatsOpen(true)}
+          />
+        ) : null}
         {tab === 'schedule' ? <ScheduleScreen /> : null}
-        {tab === 'tasks' ? <TasksScreen /> : null}
+        {tab === 'tasks' ? <TasksScreen filterRequest={tasksFilterRequest} /> : null}
         {tab === 'notes' ? <NotesScreen onOpenEditor={(note) => setNoteEditor({ note })} /> : null}
-        {tab === 'profile' ? <ProfileScreen onOpenPage={(p) => setPage(p)} /> : null}
+        {tab === 'profile' ? (
+          <ProfileScreen
+            onOpenPage={(p) => setPage(p)}
+            onOpenStreakStats={() => setStreakStatsOpen(true)}
+            onOpenTasksDone={() => {
+              setTasksFilterRequest({ filter: 'selesai', nonce: Date.now() });
+              setTab('tasks');
+            }}
+            onOpenNotes={() => setTab('notes')}
+          />
+        ) : null}
       </View>
+
+      {/* Pop-up statistik streak (di atas semua tab). */}
+      <StreakStatsModal visible={streakStatsOpen} onClose={() => setStreakStatsOpen(false)} />
 
       <View
         style={[
           styles.tabBarWrap,
-          { paddingBottom: insets.bottom + 10 },
+          { bottom: insets.bottom + 10 },
         ]}
         {...tabPanResponder.panHandlers}>
         <View
@@ -460,13 +486,19 @@ const styles = StyleSheet.create({
   },
   content: { flex: 1 },
   tabBarWrap: {
+    // Navbar MENGAMBANG (revisi 2026-12-08, klarifikasi arya): frame
+    // navbar DIKUNCI posisinya dengan position absolute di bawah layar,
+    // di ATAS konten — konten boleh di-scroll dan LEWAT DI BELAKANG
+    // frame navbar (tetap kelihatan, tetap bisa dipakai navigasi).
+    // Karena bar tidak lagi mengambil ruang layout, tiap layar memberi
+    // jarak bawah sendiri (TAB_BAR_CLEARANCE di ui.tsx) supaya item
+    // paling bawah bisa di-scroll sampai kelihatan penuh di atas bar.
     backgroundColor: 'transparent',
-    // flexShrink: 0 + padding safe-area: navbar DIKUNCI di bawah layar
-    // (di luar ScrollView mana pun) dan tidak pernah terpotong/tergeser
-    // saat konten di-scroll (laporan arya 2026-12-08).
-    flexShrink: 0,
-    paddingHorizontal: 16,
-    paddingTop: 6,
+    bottom: 0,
+    left: 16,
+    position: 'absolute',
+    right: 16,
+    zIndex: 10,
   },
   tabBar: {
     alignItems: 'center',
