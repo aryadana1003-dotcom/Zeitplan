@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, Image, Linking, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { Asset } from 'expo-asset';
+import * as ImageManipulator from 'expo-image-manipulator';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { Camera, ChevronRight, Download, HandHeart, Scale, Send, Share2, Music2 } from 'lucide-react-native';
@@ -33,6 +34,13 @@ export default function AboutScreen({
   const [traktirOpen, setTraktirOpen] = useState(false);
   const [traktirBusy, setTraktirBusy] = useState(false);
 
+  /**
+   * Simpan QRIS ke galeri sebagai file gambar PNG (permintaan arya
+   * 2026-12-08). Aset aslinya adalah JPG, jadi sebelum disimpan ia
+   * dikonversi dulu ke PNG lewat expo-image-manipulator — TANPA crop,
+   * resize, atau perubahan lain, sehingga isi kode QRIS TIDAK BERUBAH,
+   * hanya format filenya yang berubah JPG → PNG.
+   */
   const saveQris = async () => {
     setTraktirBusy(true);
     try {
@@ -45,8 +53,12 @@ export default function AboutScreen({
         return;
       }
       const uri = await getQrisLocalUri();
-      await MediaLibrary.saveToLibraryAsync(uri);
-      Alert.alert('QRIS tersimpan', 'Gambar QRIS tersimpan di galeri HP kamu.');
+      const png = await ImageManipulator.manipulateAsync(uri, [], {
+        compress: 1,
+        format: ImageManipulator.SaveFormat.PNG,
+      });
+      await MediaLibrary.saveToLibraryAsync(png.uri);
+      Alert.alert('QRIS tersimpan', 'Gambar QRIS tersimpan di galeri sebagai file PNG.');
     } catch {
       Alert.alert('Gagal menyimpan', 'QRIS tidak bisa disimpan. Coba lagi.');
     } finally {
