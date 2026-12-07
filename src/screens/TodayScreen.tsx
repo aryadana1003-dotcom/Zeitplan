@@ -21,11 +21,18 @@ import {
   PriorityBadge,
   ProfilePhoto,
   SectionTitle,
+  TAB_BAR_CLEARANCE,
   YELLOW,
 } from '../components/ui';
 
-export default function TodayScreen({ onOpenProfile }: { onOpenProfile: () => void }) {
-  const { state, streak, toggleTask, account } = useZeitplan();
+export default function TodayScreen({
+  onOpenProfile,
+  onOpenStreakStats,
+}: {
+  onOpenProfile: () => void;
+  onOpenStreakStats: () => void;
+}) {
+  const { state, streak, showStreakOnHome, toggleTask, account } = useZeitplan();
   const { theme } = useTheme();
   const today = todayKey();
   const weekday = todayWeekday();
@@ -70,19 +77,25 @@ export default function TodayScreen({ onOpenProfile }: { onOpenProfile: () => vo
       </View>
 
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-      <Card style={styles.streakCard}>
-        <Flame size={30} color="#F97316" fill="#F97316" />
-        <View style={{ flex: 1, marginLeft: 10 }}>
-          <Text style={styles.streakNumber}>{streak} hari</Text>
-          <Text style={styles.streakLabel}>
-            Streak kamu — selesaikan minimal 1 tugas sehari agar tidak putus.
-          </Text>
-        </View>
-        <View style={styles.streakBadge}>
-          <Flame size={14} color="#0F1E3D" fill="#0F1E3D" />
-          <Text style={styles.streakBadgeText}>{streak}</Text>
-        </View>
-      </Card>
+      {/* Kartu streak bisa DITEKAN → pop-up statistik streak. Bisa
+          disembunyikan lewat toggle "Streak di Beranda" di pop-up itu. */}
+      {showStreakOnHome ? (
+        <TouchableOpacity onPress={onOpenStreakStats} activeOpacity={0.85} accessibilityLabel="Lihat statistik streak">
+          <Card style={styles.streakCard}>
+            <Flame size={30} color="#F97316" fill="#F97316" />
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.streakNumber}>{streak} hari</Text>
+              <Text style={styles.streakLabel}>
+                Streak kamu — selesaikan minimal 1 tugas sehari agar tidak putus.
+              </Text>
+            </View>
+            <View style={styles.streakBadge}>
+              <Flame size={14} color="#0F1E3D" fill="#0F1E3D" />
+              <Text style={styles.streakBadgeText}>{streak}</Text>
+            </View>
+          </Card>
+        </TouchableOpacity>
+      ) : null}
 
       <SectionTitle title="Agenda berikutnya" />
       {nextAgenda ? (
@@ -191,7 +204,9 @@ export default function TodayScreen({ onOpenProfile }: { onOpenProfile: () => vo
           </Card>
         ))
       )}
-      <View style={{ height: 24 }} />
+      {/* Jarak bawah supaya konten paling bawah bisa di-scroll sampai
+          kelihatan penuh di atas navbar yang mengambang. */}
+      <View style={{ height: TAB_BAR_CLEARANCE }} />
       </ScrollView>
     </View>
   );
