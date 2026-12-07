@@ -29,6 +29,8 @@ import TodayScreen from './src/screens/TodayScreen';
 import ScheduleScreen from './src/screens/ScheduleScreen';
 import TasksScreen from './src/screens/TasksScreen';
 import NotesScreen from './src/screens/NotesScreen';
+import NoteEditorScreen from './src/screens/NoteEditorScreen';
+import type { NoteItem } from './src/types';
 import ProfileScreen from './src/screens/ProfileScreen';
 import type { ProfilePage } from './src/screens/ProfileScreen';
 import LicensesScreen from './src/screens/LicensesScreen';
@@ -56,8 +58,10 @@ const TAB_BAR_PADDING_X = 6;
 const TAB_BAR_HEIGHT = 72;
 /**
  * Tab bar vertikal (revisi 2026-12-07): tiap tab berisi IKON DI ATAS
- * dan LABEL DI BAWAH ikon. Tab aktif ditandai pill indikator ala
- * Material 3 di belakang IKON saja: lebar TETAP 56px × tinggi 32px.
+ * dan LABEL DI BAWAH ikon. Sejak revisi 2026-12-08, tab aktif ditandai
+ * pill yang membungkus SELURUH item tab vertikal (ikon + label), bukan
+ * lagi hanya di belakang ikon: lebar TETAP 60px × tinggi 56px (setinggi
+ * area isi bar), mengikuti lebar slot tab (63,2px di layar 360px).
  *
  * LARANGAN KERAS (pelajaran dari crash 2026-12-07 21:39 WITA): jangan
  * pernah menganimasikan properti `width` (JS driver) bersamaan dengan
@@ -68,12 +72,15 @@ const TAB_BAR_HEIGHT = 72;
  * semuanya dengan native driver. Tidak ada lagi pengukuran lebar
  * konten (measuredWidths) dan tidak ada scaleX.
  */
-const PILL_WIDTH = 56;
-const PILL_HEIGHT = 32;
+const PILL_WIDTH = 60;
+const PILL_HEIGHT = 56;
 
 function Shell() {
   const [tab, setTab] = useState<TabKey>('today');
   const [page, setPage] = useState<SubPage | null>(null);
+  // Halaman editor catatan (layar penuh): null = tidak dibuka,
+  // { note: null } = catatan baru, { note } = ubah catatan lama.
+  const [noteEditor, setNoteEditor] = useState<{ note: NoteItem | null } | null>(null);
   const [licensesReturn, setLicensesReturn] = useState<SubPage | null>(null);
   const [authStep, setAuthStep] = useState<'login' | 'guest-name'>('login');
   const insets = useSafeAreaInsets();
@@ -201,7 +208,7 @@ function Shell() {
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <View style={styles.loading}>
           <OwlAvatar size={72} />
-          <ActivityIndicator size="large" color={BLUE} style={{ marginTop: 24 }} />
+          <ActivityIndicator size="large" color={theme.accent} style={{ marginTop: 24 }} />
         </View>
       </AppBackground>
     );
@@ -306,6 +313,16 @@ function Shell() {
     );
   }
 
+  // Halaman editor catatan (layar penuh, bukan pop-up).
+  if (noteEditor) {
+    return (
+      <AppBackground>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <NoteEditorScreen note={noteEditor.note} onBack={() => setNoteEditor(null)} />
+      </AppBackground>
+    );
+  }
+
   // Beranda utama: TIDAK ADA lagi bar atas global (logo + tanggal +
   // badge versi + tombol gear) — isinya menduplikasi layar Hari Ini.
   // Jarak aman dari status bar diatur di sini (insets.top).
@@ -316,7 +333,7 @@ function Shell() {
         {tab === 'today' ? <TodayScreen onOpenProfile={() => setTab('profile')} /> : null}
         {tab === 'schedule' ? <ScheduleScreen /> : null}
         {tab === 'tasks' ? <TasksScreen /> : null}
-        {tab === 'notes' ? <NotesScreen /> : null}
+        {tab === 'notes' ? <NotesScreen onOpenEditor={(note) => setNoteEditor({ note })} /> : null}
         {tab === 'profile' ? <ProfileScreen onOpenPage={(p) => setPage(p)} /> : null}
       </View>
 
@@ -332,8 +349,9 @@ function Shell() {
             { backgroundColor: theme.tabBar, borderColor: theme.glassBorder },
           ]}
           onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}>
-          {/* Pill indikator tab aktif (lebar tetap 56×32) di belakang
-              ikon — hanya translateX yang dianimasikan (native driver) */}
+          {/* Pill indikator tab aktif (lebar tetap 60×56) membungkus
+              SELURUH item tab vertikal (ikon + label) — hanya
+              translateX yang dianimasikan (native driver) */}
           {tabWidth > 0 ? (
             <Animated.View
               style={[
@@ -381,7 +399,9 @@ function Shell() {
                 <Text
                   style={[
                     styles.tabLabel,
-                    { color: active ? (isDark ? '#fff' : BLUE) : theme.inactive },
+                    // Label tab aktif berwarna putih di atas pill biru
+                    // (di kedua tema), karena pill kini membungkus label.
+                    { color: active ? '#fff' : theme.inactive },
                     active ? styles.tabLabelActive : undefined,
                   ]}
                   numberOfLines={1}>
@@ -441,6 +461,10 @@ const styles = StyleSheet.create({
   content: { flex: 1 },
   tabBarWrap: {
     backgroundColor: 'transparent',
+    // flexShrink: 0 + padding safe-area: navbar DIKUNCI di bawah layar
+    // (di luar ScrollView mana pun) dan tidak pernah terpotong/tergeser
+    // saat konten di-scroll (laporan arya 2026-12-08).
+    flexShrink: 0,
     paddingHorizontal: 16,
     paddingTop: 6,
   },
@@ -464,9 +488,8 @@ const styles = StyleSheet.create({
     left: 0,
     overflow: 'hidden',
     position: 'absolute',
-    // Pill sejajar dengan ikon (bukan di tengah bar): isi tombol
-    // (ikon 32 + gap 2 + label 14 = 48) berada di tengah area 56px.
-    top: 8 + (56 - (PILL_HEIGHT + 2 + 14)) / 2,
+    // Pill setinggi area isi bar (56px): top = padding vertikal bar.
+    top: 8,
     elevation: 4,
     shadowColor: '#03195b',
     shadowOffset: { height: 3, width: 0 },
@@ -484,9 +507,9 @@ const styles = StyleSheet.create({
   },
   tabIconWrap: {
     alignItems: 'center',
-    height: PILL_HEIGHT,
+    height: 32,
     justifyContent: 'center',
-    width: PILL_WIDTH,
+    width: 56,
   },
   tabLabel: { fontSize: 11, fontFamily: FONT.medium, lineHeight: 14 },
   tabLabelActive: { fontFamily: FONT.bold },
