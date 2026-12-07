@@ -11,7 +11,7 @@ import { ShieldCheck, User } from 'lucide-react-native';
 import { completeAuthSession, getGoogleConfig, useGoogleAuth } from '../lib/auth';
 import type { GoogleProfile } from '../lib/auth';
 import { useTheme } from '../lib/store';
-import { BLUE, FONT, OwlImage } from '../components/ui';
+import { BLUE, FONT, OwlAvatar } from '../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Selesaikan sesi browser auth saat kembali ke aplikasi.
@@ -53,17 +53,17 @@ export default function LoginScreen({
     <View
       style={[
         styles.root,
-        { backgroundColor: theme.bg, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
+        { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
       ]}>
       <View style={styles.hero}>
-        <OwlImage size={120} />
+        <OwlAvatar size={64} />
         <Text style={[styles.title, { color: theme.text }]}>Zeitplan</Text>
         <Text style={[styles.tagline, { color: theme.muted }]}>
           Atur harimu, raih harimu.
         </Text>
         <Text style={[styles.owlSays, { color: theme.muted }]}>
-          Halo! Aku Mister Owl. Masuk dulu yuk, supaya jadwal, tugas, dan
-          catatanmu tersimpan atas namamu.
+          Masuk dulu yuk, supaya jadwal, tugas, dan catatanmu tersimpan atas
+          namamu.
         </Text>
       </View>
 
