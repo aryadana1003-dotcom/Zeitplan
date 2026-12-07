@@ -20,6 +20,9 @@ model, atau data proprietary / berlisensi tertutup di repo ini.
 | @react-native-async-storage/async-storage | 2.2.0 | MIT | https://github.com/react-native-async-storage/async-storage |
 | expo-status-bar | ~58.0.5 | MIT | https://github.com/expo/expo (paket `expo-status-bar`) |
 | react-native-safe-area-context | ~5.11.1 | MIT | https://github.com/th3rdwave/react-native-safe-area-context |
+| expo-font | ~58.0.12 | MIT | https://github.com/expo/expo (paket `expo-font`) |
+| @expo-google-fonts/plus-jakarta-sans | ^0.4.2 | MIT (paket); font OFL-1.1 | https://github.com/google/fonts |
+| Plus Jakarta Sans (font, dipakai lewat paket di atas) | — | OFL-1.1 | https://github.com/google/fonts |
 
 ## Pustaka pengembangan (devDependencies)
 
@@ -53,12 +56,16 @@ model, atau data proprietary / berlisensi tertutup di repo ini.
   🦉 dan bentuk geometris sederhana. Logo burung hantu di landing page
   adalah karya asli yang dibuat untuk proyek Zeitplan (bukan salinan
   dari aset berlisensi tertutup).
-- **Font:** aplikasi tidak membundel font apa pun — memakai font sistem
-  HP (San Francisco di iOS, Roboto di Android). Script pembuat aset
-  (`scripts/generate-assets.py`) memakai **DejaVu Sans Bold** bila
-  tersedia — font bebas dengan lisensi yang mengizinkan distribusi
-  ulang (berbasis Bitstream Vera, lisensi bebas) — atau font default
-  Pillow bila tidak tersedia.
+- **Font:** font utama aplikasi adalah **Plus Jakarta Sans** (lisensi
+  OFL-1.1, sumber: Google Fonts — https://github.com/google/fonts),
+  dimuat lewat `expo-font` (MIT) dan paket `@expo-google-fonts/plus-jakarta-sans`
+  (MIT; berkas fontnya OFL-1.1). Judul/teks tebal memakai
+  PlusJakartaSans-Bold, teks biasa PlusJakartaSans-Regular, dan teks
+  menengah PlusJakartaSans-Medium/SemiBold. Font ini menggantikan font
+  sistem HP. Script pembuat aset (`scripts/generate-assets.py`) memakai
+  **DejaVu Sans Bold** bila tersedia — font bebas dengan lisensi yang
+  mengizinkan distribusi ulang (berbasis Bitstream Vera, lisensi bebas)
+  — atau font default Pillow bila tidak tersedia.
 - **Pillow** (dipakai hanya oleh `scripts/generate-assets.py`, bukan
   oleh aplikasi): lisensi HPND (sumber terbuka),
   https://github.com/python-pillow/Pillow
