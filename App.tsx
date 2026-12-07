@@ -1,8 +1,16 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+} from '@expo-google-fonts/plus-jakarta-sans';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ZeitplanProvider, useTheme } from './src/lib/store';
+import { FONT } from './src/lib/theme';
 import { BLUE, OwlAvatar, YELLOW } from './src/components/ui';
 import { MaterialIcon, TabIcon } from './src/components/icons';
 import type { TabKey } from './src/components/icons';
@@ -11,6 +19,7 @@ import ScheduleScreen from './src/screens/ScheduleScreen';
 import TasksScreen from './src/screens/TasksScreen';
 import NotesScreen from './src/screens/NotesScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import LicensesScreen from './src/screens/LicensesScreen';
 import { formatDateLong, todayKey } from './src/lib/dates';
 
 const TABS: { key: TabKey; label: string }[] = [
@@ -23,8 +32,18 @@ const TABS: { key: TabKey; label: string }[] = [
 
 function Shell() {
   const [tab, setTab] = useState<TabKey>('today');
+  const [screen, setScreen] = useState<'main' | 'licenses'>('main');
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useTheme();
+
+  if (screen === 'licenses') {
+    return (
+      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <LicensesScreen onBack={() => setScreen('main')} />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
@@ -57,7 +76,7 @@ function Shell() {
         {tab === 'schedule' ? <ScheduleScreen /> : null}
         {tab === 'tasks' ? <TasksScreen /> : null}
         {tab === 'notes' ? <NotesScreen /> : null}
-        {tab === 'profile' ? <ProfileScreen /> : null}
+        {tab === 'profile' ? <ProfileScreen onOpenLicenses={() => setScreen('licenses')} /> : null}
       </View>
 
       <View
@@ -104,6 +123,28 @@ function Shell() {
 }
 
 export default function App() {
+  // Muat Plus Jakarta Sans dulu; jangan render teks aplikasi sebelum
+  // font siap, supaya tidak ada teks yang sempat tampil dengan font sistem.
+  // Kalau pemuatan font gagal (seharusnya tidak terjadi karena font
+  // terbundel lokal), lanjutkan saja agar aplikasi tidak macet di layar muat.
+  const [fontsLoaded, fontError] = useFonts({
+    [FONT.regular]: PlusJakartaSans_400Regular,
+    [FONT.medium]: PlusJakartaSans_500Medium,
+    [FONT.semiBold]: PlusJakartaSans_600SemiBold,
+    [FONT.bold]: PlusJakartaSans_700Bold,
+  });
+
+  if (!fontsLoaded && !fontError) {
+    return (
+      <SafeAreaProvider>
+        <View style={styles.loading}>
+          <OwlAvatar size={72} />
+          <ActivityIndicator size="large" color={BLUE} style={{ marginTop: 24 }} />
+        </View>
+      </SafeAreaProvider>
+    );
+  }
+
   return (
     <SafeAreaProvider>
       <ZeitplanProvider>
@@ -115,20 +156,26 @@ export default function App() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  loading: {
+    alignItems: 'center',
+    backgroundColor: '#F4F7FE',
+    flex: 1,
+    justifyContent: 'center',
+  },
   header: {
     alignItems: 'center',
     flexDirection: 'row',
     paddingHorizontal: 16,
   },
-  headerTitle: { fontSize: 20, fontWeight: '800' },
-  headerDate: { fontSize: 12 },
+  headerTitle: { fontSize: 20, fontFamily: FONT.bold },
+  headerDate: { fontFamily: FONT.regular, fontSize: 12 },
   headerBadge: {
     backgroundColor: YELLOW,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  headerBadgeText: { color: '#0F1E3D', fontSize: 11, fontWeight: '800' },
+  headerBadgeText: { color: '#0F1E3D', fontSize: 11, fontFamily: FONT.bold },
   settingsButton: {
     alignItems: 'center',
     borderRadius: 999,
@@ -166,5 +213,5 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   tabButtonActive: { backgroundColor: BLUE, flex: 1.6, paddingHorizontal: 10 },
-  tabLabelActive: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  tabLabelActive: { color: '#fff', fontSize: 12, fontFamily: FONT.bold },
 });
