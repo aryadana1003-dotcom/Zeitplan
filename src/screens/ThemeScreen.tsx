@@ -19,7 +19,7 @@ const THEME_OPTIONS: {
 export default function ThemeScreen({ onBack }: { onBack: () => void }) {
   const { theme, themeMode, setThemeMode } = useTheme();
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+    <View style={styles.root}>
       <SubPageHeader title="Tema aplikasi" onBack={onBack} />
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={[styles.intro, { color: theme.muted }]}>
