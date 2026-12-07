@@ -5,7 +5,7 @@
  * Plugin ini menambahkan ke proyek Android:
  *  - res/xml/zeitplan_widget_info.xml   (AppWidgetProviderInfo)
  *  - res/layout/zeitplan_widget.xml     (tampilan widget / RemoteViews)
- *  - res/drawable/zeitplan_widget_bg.xml (latar kartu liquid glass gelap)
+ *  - res/drawable/zeitplan_widget_bg.xml (latar kartu solid gradasi biru)
  *  - ZeitplanWidgetProvider.kt          (AppWidgetProvider, baca widget.json)
  *  - entri <receiver> di AndroidManifest.xml
  *
@@ -34,7 +34,7 @@ const WIDGET_INFO_XML = `<?xml version="1.0" encoding="utf-8"?>
 `;
 
 const WIDGET_BG_XML = `<?xml version="1.0" encoding="utf-8"?>
-<!-- Latar kartu widget: liquid glass gelap, gradasi navy seperti contoh. -->
+<!-- Latar kartu widget: gradasi biru solid (tanpa efek kaca/blur). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <gradient
