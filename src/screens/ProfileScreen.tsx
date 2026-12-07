@@ -28,18 +28,26 @@ import { BLUE, Card, FONT, CenteredModal, PrimaryButton, ProfilePhoto, SectionTi
 
 export type ProfilePage = 'theme' | 'account' | 'sharing' | 'storage' | 'settings' | 'about';
 
+/**
+ * Ikon menu disimpan sebagai KOMPONEN (bukan elemen jadi) supaya
+ * warnanya bisa mengikuti tema saat di-render di dalam komponen —
+ * ikon biru BLUE (#1951fc) tidak terbaca di mode gelap, jadi di-render
+ * dengan `theme.accent` (biru terang di mode gelap).
+ */
+type MenuIcon = React.ComponentType<{ size?: number | string; color?: string }>;
+
 const MENU: {
   page: ProfilePage;
   label: string;
   desc: string;
-  icon: React.ReactNode;
+  icon: MenuIcon;
 }[] = [
-  { page: 'theme', label: 'Tema aplikasi', desc: 'Terang, gelap, atau mengikuti HP', icon: <Palette size={20} color={BLUE} /> },
-  { page: 'account', label: 'Akun & Sinkronisasi', desc: 'Info akun & logout', icon: <User size={20} color={BLUE} /> },
-  { page: 'sharing', label: 'Berbagi jadwal', desc: 'Bagikan jadwal lewat tautan', icon: <Share2 size={20} color={BLUE} /> },
-  { page: 'storage', label: 'Penyimpanan & Data', desc: 'Ukuran, ekspor, dan hapus data', icon: <Database size={20} color={BLUE} /> },
-  { page: 'settings', label: 'Pengaturan', desc: 'Notifikasi, pengingat, pembaruan', icon: <Settings2 size={20} color={BLUE} /> },
-  { page: 'about', label: 'Tentang Zeitplan', desc: 'Versi, pengembang & traktir admin', icon: <Info size={20} color={BLUE} /> },
+  { page: 'theme', label: 'Tema aplikasi', desc: 'Terang, gelap, atau mengikuti HP', icon: Palette },
+  { page: 'account', label: 'Akun & Sinkronisasi', desc: 'Info akun & logout', icon: User },
+  { page: 'sharing', label: 'Berbagi jadwal', desc: 'Bagikan jadwal lewat tautan', icon: Share2 },
+  { page: 'storage', label: 'Penyimpanan & Data', desc: 'Ukuran, ekspor, dan hapus data', icon: Database },
+  { page: 'settings', label: 'Pengaturan', desc: 'Notifikasi, pengingat, pembaruan', icon: Settings2 },
+  { page: 'about', label: 'Tentang Zeitplan', desc: 'Versi, pengembang & traktir admin', icon: Info },
 ];
 
 /**
@@ -106,7 +114,7 @@ export default function ProfileScreen({ onOpenPage }: { onOpenPage: (page: Profi
               setNameModal(true);
             }}
             accessibilityLabel="Ubah username">
-            <Pencil size={16} color={BLUE} />
+            <Pencil size={16} color={theme.accent} />
           </TouchableOpacity>
         </View>
         <Text style={[styles.tagline, { color: theme.muted }]}>
@@ -124,12 +132,12 @@ export default function ProfileScreen({ onOpenPage }: { onOpenPage: (page: Profi
           <Text style={[styles.statLabel, { color: theme.muted }]}>hari streak</Text>
         </Card>
         <Card style={styles.stat}>
-          <ListChecks size={20} color={BLUE} />
+          <ListChecks size={20} color={theme.accent} />
           <Text style={[styles.statNumber, { color: theme.text }]}>{doneCount}</Text>
           <Text style={[styles.statLabel, { color: theme.muted }]}>tugas selesai</Text>
         </Card>
         <Card style={styles.stat}>
-          <NotebookPen size={20} color={BLUE} />
+          <NotebookPen size={20} color={theme.accent} />
           <Text style={[styles.statNumber, { color: theme.text }]}>
             {state.notes.filter((n) => !n.deletedAt).length}
           </Text>
@@ -143,7 +151,7 @@ export default function ProfileScreen({ onOpenPage }: { onOpenPage: (page: Profi
           <View key={item.page}>
             {idx > 0 ? <View style={[styles.divider, { backgroundColor: theme.border }]} /> : null}
             <TouchableOpacity style={styles.menuRow} onPress={() => onOpenPage(item.page)}>
-              {item.icon}
+              <item.icon size={20} color={theme.accent} />
               <View style={{ flex: 1 }}>
                 <Text style={[styles.menuLabel, { color: theme.text }]}>{item.label}</Text>
                 <Text style={[styles.menuDesc, { color: theme.muted }]}>{item.desc}</Text>
