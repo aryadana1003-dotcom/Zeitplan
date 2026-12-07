@@ -78,7 +78,7 @@ export default function PatternLock({
 
   return (
     <View style={styles.root}>
-      <Lock size={28} color={BLUE} />
+      <Lock size={28} color={theme.accent} />
       <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
       <Text style={[styles.hint, { color: theme.muted }]}>{hint}</Text>
 
