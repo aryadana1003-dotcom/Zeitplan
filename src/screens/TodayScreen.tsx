@@ -3,6 +3,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { Bell, CalendarDays, Flame, ListChecks } from 'lucide-react-native';
@@ -23,7 +24,7 @@ import {
   YELLOW,
 } from '../components/ui';
 
-export default function TodayScreen() {
+export default function TodayScreen({ onOpenProfile }: { onOpenProfile: () => void }) {
   const { state, streak, toggleTask, account } = useZeitplan();
   const { theme } = useTheme();
   const today = todayKey();
@@ -47,9 +48,16 @@ export default function TodayScreen() {
   const weekTotal = state.tasks.length;
 
   return (
-    <ScrollView style={styles.root} showsVerticalScrollIndicator={false}>
+    <View style={styles.root}>
+      {/* Header DIKUNCI (di luar ScrollView): avatar + sapaan tidak
+          ikut ke-scroll; avatar bisa ditekan untuk membuka Profil. */}
       <View style={styles.greeting}>
-        <ProfilePhoto photoUri={account?.photoUri} size={56} />
+        <TouchableOpacity
+          onPress={onOpenProfile}
+          accessibilityLabel="Buka Profil"
+          accessibilityRole="button">
+          <ProfilePhoto photoUri={account?.photoUri} size={56} />
+        </TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={[styles.date, { color: theme.muted }]}>{formatDateLong(today)}</Text>
           <Text style={[styles.halo, { color: theme.text }]}>Halo, {state.userName}</Text>
@@ -61,6 +69,7 @@ export default function TodayScreen() {
         </View>
       </View>
 
+      <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
       <Card style={styles.streakCard}>
         <Flame size={30} color="#F97316" fill="#F97316" />
         <View style={{ flex: 1, marginLeft: 10 }}>
@@ -183,12 +192,14 @@ export default function TodayScreen() {
         ))
       )}
       <View style={{ height: 24 }} />
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, paddingHorizontal: 16 },
+  scroll: { flex: 1 },
   greeting: { alignItems: 'center', flexDirection: 'row', marginTop: 8 },
   date: { fontFamily: FONT.regular, fontSize: 12 },
   halo: { fontSize: 22, fontFamily: FONT.bold },
