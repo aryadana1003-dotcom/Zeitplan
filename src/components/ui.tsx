@@ -15,7 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronLeft } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check } from 'lucide-react-native';
-import { CATEGORY_COLORS } from '../types';
+import { CATEGORY_COLORS, CATEGORY_COLORS_DARK } from '../types';
 import type { Category, Priority } from '../types';
 import { BLUE, BLUE_LIGHT, FONT, YELLOW } from '../lib/theme';
 import { useTheme } from '../lib/store';
@@ -53,14 +53,31 @@ export function OwlAvatar({ size = 44 }: { size?: number }) {
   );
 }
 
-/** Gambar Mister Owl tanpa bingkai lingkaran (logo kecil di Tentang). */
+/** Gambar Mister Owl tanpa bingkai lingkaran (logo kecil di Tentang).
+ *  Asetnya (adaptive-icon.png) adalah PNG TRANSPARAN — dan bagian
+ *  putih matanya ternyata juga transparan (hanya ~1.200 piksel putih
+ *  pekat dari 1.048.576 piksel). Karena itu gambar ini HARUS selalu
+ *  ditampilkan di atas latar TERANG (#CBE9FD): di mode gelap, latar
+ *  gelap menembus mata sehingga matanya tampak hitam (laporan arya
+ *  2026-12-08). Jangan pernah me-render OWL_IMAGE tanpa latar terang. */
 export function OwlImage({ size = 96 }: { size?: number }) {
   return (
-    <Image
-      source={OWL_IMAGE}
-      style={{ width: size, height: size }}
-      resizeMode="contain"
-    />
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: '#CBE9FD',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+      }}>
+      <Image
+        source={OWL_IMAGE}
+        style={{ width: size * 0.92, height: size * 0.92 }}
+        resizeMode="contain"
+      />
+    </View>
   );
 }
 
@@ -151,12 +168,20 @@ export function CenteredModal({
   onClose,
   children,
   wide,
+  forceLight,
 }: {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
   /** true untuk pop-up lebar (mis. tabel mingguan) */
   wide?: boolean;
+  /**
+   * true = pop-up SELALU memakai palet terang (kartu putih), walau
+   * aplikasi sedang mode gelap. Dipakai pop-up tabel mingguan — isinya
+   * memakai palet terang eksplisit supaya chip "Terjadwal" dkk. tetap
+   * terbaca (laporan arya 2026-12-08).
+   */
+  forceLight?: boolean;
 }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -200,8 +225,8 @@ export function CenteredModal({
               wide ? styles.modalCardWide : undefined,
               {
                 transform: [{ scale }],
-                backgroundColor: theme.glassStrong,
-                borderColor: theme.glassBorder,
+                backgroundColor: forceLight ? '#FFFFFF' : theme.glassStrong,
+                borderColor: forceLight ? '#B9CBF2' : theme.glassBorder,
                 shadowColor: theme.shadow,
                 paddingBottom: insets.bottom + 18,
               },
@@ -261,11 +286,14 @@ export function SectionTitle({
 
 export function CategoryChip({ category }: { category: Category }) {
   const color = CATEGORY_COLORS[category];
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
+  // Di mode gelap, teks kategori memakai varian warna yang lebih terang
+  // (CATEGORY_COLORS_DARK) supaya terbaca di atas chip navy.
+  const textColor = isDark ? CATEGORY_COLORS_DARK[category] : color;
   return (
     <View style={[styles.chip, { backgroundColor: theme.chipBg }]}>
       <View style={[styles.chipDot, { backgroundColor: color }]} />
-      <Text style={[styles.chipText, { color }]}>{category}</Text>
+      <Text style={[styles.chipText, { color: textColor }]}>{category}</Text>
     </View>
   );
 }
