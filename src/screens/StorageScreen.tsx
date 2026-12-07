@@ -3,7 +3,7 @@ import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import * as Clipboard from 'expo-clipboard';
 import { Copy, Database, RotateCcw, Trash2 } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
-import { BLUE, Card, FONT, SubPageHeader } from '../components/ui';
+import { Card, FONT, SubPageHeader } from '../components/ui';
 
 /** Penyimpanan & Data: ukuran data lokal, ekspor, hapus data. */
 export default function StorageScreen({ onBack }: { onBack: () => void }) {
@@ -41,7 +41,7 @@ export default function StorageScreen({ onBack }: { onBack: () => void }) {
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
         <Card style={styles.card}>
           <View style={styles.head}>
-            <Database size={20} color={BLUE} />
+            <Database size={20} color={theme.accent} />
             <Text style={[styles.title, { color: theme.text }]}>Data lokal</Text>
           </View>
           <Text style={[styles.body, { color: theme.muted }]}>
@@ -60,12 +60,12 @@ export default function StorageScreen({ onBack }: { onBack: () => void }) {
 
         <Card style={styles.card}>
           <TouchableOpacity style={styles.actionButton} onPress={exportData}>
-            <Copy size={16} color={BLUE} />
-            <Text style={styles.actionText}>Salin data (JSON) ke clipboard</Text>
+            <Copy size={16} color={theme.accent} />
+            <Text style={[styles.actionText, { color: theme.accent }]}>Salin data (JSON) ke clipboard</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.actionButton} onPress={resetToSample}>
-            <RotateCcw size={16} color={BLUE} />
-            <Text style={styles.actionText}>Muat ulang data contoh</Text>
+            <RotateCcw size={16} color={theme.accent} />
+            <Text style={[styles.actionText, { color: theme.accent }]}>Muat ulang data contoh</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.actionButton} onPress={confirmClear}>
             <Trash2 size={16} color={theme.danger} />
@@ -88,5 +88,5 @@ const styles = StyleSheet.create({
   rows: { gap: 4, marginTop: 10 },
   row: { fontFamily: FONT.regular, fontSize: 13 },
   actionButton: { alignItems: 'center', flexDirection: 'row', gap: 6, paddingVertical: 10 },
-  actionText: { color: BLUE, fontSize: 14, fontFamily: FONT.bold },
+  actionText: { fontSize: 14, fontFamily: FONT.bold },
 });
