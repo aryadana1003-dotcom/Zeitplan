@@ -18,12 +18,11 @@ import {
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
-import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ZeitplanProvider, useTheme, useZeitplan } from './src/lib/store';
 import { BLUE_LIGHT, FONT } from './src/lib/theme';
-import { BLUE, GlassBackground, OwlAvatar } from './src/components/ui';
+import { BLUE, AppBackground, OwlAvatar } from './src/components/ui';
 import { TabIcon } from './src/components/icons';
 import type { TabKey } from './src/components/icons';
 import TodayScreen from './src/screens/TodayScreen';
@@ -54,32 +53,23 @@ const TABS: { key: TabKey; label: string }[] = [
 type SubPage = ProfilePage | 'licenses' | 'widget';
 
 const TAB_BAR_PADDING_X = 6;
-const TAB_BAR_HEIGHT = 76;
-/** Gelembung tab aktif: pill horizontal mengikuti konten (ikon + label). */
-const PILL_HEIGHT = 48;
-/** Lebar dasar pill (tetap) — pill menyesuaikan lebar konten lewat
- *  `scaleX`, BUKAN lewat animasi `width`. Alasannya: `width` bukan
- *  properti transform/opacity sehingga tidak bisa dianimasikan dengan
- *  native driver; meng-animasikan `width` (JS driver) bersamaan dengan
- *  `translateX` (native driver) pada node yang sama membuat React
- *  Native melempar "Attempting to run JS driven animation on animated
- *  node that has been moved to native" dan aplikasi crash saat render
- *  (kejadian 2026-12-07 21:39 WITA). Dengan `scaleX`, SEMUA animasi
- *  pill memakai native driver dan tidak ada lagi animasi JS di node ini.
- *  Pill di-layout dengan lebar tetap PILL_BASE_WIDTH dan posisi kiri 0;
- *  `translateX` dihitung supaya tepi kiri visual pill tepat di
- *  targetLeft setelah scaling di sekitar titik tengah pill. */
-const PILL_BASE_WIDTH = 100;
-/** Perkiraan lebar pill (ikon 22 + gap 6 + label + padding 28) sebelum
- *  lebar konten terukur lewat onLayout — supaya pill langsung tampil
- *  dan tidak sempat berukuran 0 saat pertama render. */
-const PILL_WIDTH_ESTIMATE: Record<TabKey, number> = {
-  today: 96,
-  schedule: 92,
-  tasks: 90,
-  notes: 98,
-  profile: 92,
-};
+const TAB_BAR_HEIGHT = 72;
+/**
+ * Tab bar vertikal (revisi 2026-12-07): tiap tab berisi IKON DI ATAS
+ * dan LABEL DI BAWAH ikon. Tab aktif ditandai pill indikator ala
+ * Material 3 di belakang IKON saja: lebar TETAP 56px × tinggi 32px.
+ *
+ * LARANGAN KERAS (pelajaran dari crash 2026-12-07 21:39 WITA): jangan
+ * pernah menganimasikan properti `width` (JS driver) bersamaan dengan
+ * transform native-driver pada node yang sama — React Native melempar
+ * "Attempting to run JS driven animation on animated node that has
+ * been moved to native" dan aplikasi crash. Karena lebar pill TETAP,
+ * yang dianimasikan hanya `translateX` (dan `scale` saat ditekan),
+ * semuanya dengan native driver. Tidak ada lagi pengukuran lebar
+ * konten (measuredWidths) dan tidak ada scaleX.
+ */
+const PILL_WIDTH = 56;
+const PILL_HEIGHT = 32;
 
 function Shell() {
   const [tab, setTab] = useState<TabKey>('today');
@@ -91,18 +81,12 @@ function Shell() {
   const { account, authReady, loginGuest, loginGoogle, setNotifPrompted } = useZeitplan();
   const notifAskedRef = useRef(false);
 
-  // --- Navbar liquid glass: gelembung kaca (pill horizontal) yang
-  // berpindah mengikuti tab aktif. Pill mengikuti LEBAR KONTEN tab aktif
-  // (ikon + label), BUKAN lebar satu slot tab — pill selebar slot
-  // (dulu: tinggi 64px × lebar ~55px) jadi lingkaran raksasa yang
-  // menelan label ("Hari Ini" terpotong jadi "Hari In").
+  // --- Navbar: pill indikator tab aktif (lebar TETAP, hanya
+  // translateX yang dianimasikan — semuanya native driver).
   const [barWidth, setBarWidth] = useState(0);
   const tabWidth = barWidth > 0 ? (barWidth - TAB_BAR_PADDING_X * 2) / TABS.length : 0;
   const activeIndex = TABS.findIndex((t) => t.key === tab);
-  // Lebar konten (ikon + label) tab aktif, diukur lewat onLayout.
-  const [measuredWidths, setMeasuredWidths] = useState<Partial<Record<TabKey, number>>>({});
   const pillLeft = useRef(new Animated.Value(0)).current;
-  const pillScaleX = useRef(new Animated.Value(PILL_WIDTH_ESTIMATE.today / PILL_BASE_WIDTH)).current;
   const dragX = useRef(new Animated.Value(0)).current;
   const pillScale = useRef(new Animated.Value(1)).current;
   // Ref untuk PanResponder (dibuat sekali) supaya callback-nya selalu
@@ -111,47 +95,24 @@ function Shell() {
   const tabWidthRef = useRef(0);
   activeIndexRef.current = activeIndex;
 
-  // Posisi X dan lebar pill dihitung dari slot tab aktif + lebar konten,
-  // lalu dianimasikan keduanya dengan spring saat pindah tab. Pill
-  // dijepit (clamp) di dalam bar supaya tidak terpotong tepi bar pada
-  // tab pertama/terakhir — label tetap tertutup penuh oleh pill.
-  // Lebar pill diwujudkan lewat scaleX (native driver), bukan animasi
-  // width (JS driver) — mencampur keduanya pada node yang sama membuat
-  // aplikasi crash (lihat komentar PILL_BASE_WIDTH di atas).
+  // Posisi X pill = tengah slot tab aktif, dijepit di dalam bar.
+  // Hanya translateX yang dianimasikan (native driver) — lebar pill
+  // tetap PILL_WIDTH, jadi tidak ada animasi width/JS driver di node ini.
   useEffect(() => {
     tabWidthRef.current = tabWidth;
     if (tabWidth <= 0 || barWidth <= 0) return;
-    const contentWidth = measuredWidths[tab] ?? 0;
-    const targetWidth =
-      contentWidth > 0 ? contentWidth + 28 : PILL_WIDTH_ESTIMATE[tab];
-    const slotCenter = TAB_BAR_PADDING_X + tabWidth * activeIndex + tabWidth / 2;
+    const slotLeft = TAB_BAR_PADDING_X + tabWidth * activeIndex;
     const targetLeft = Math.max(
       TAB_BAR_PADDING_X,
-      Math.min(
-        slotCenter - targetWidth / 2,
-        barWidth - TAB_BAR_PADDING_X - targetWidth,
-      ),
+      Math.min(slotLeft + (tabWidth - PILL_WIDTH) / 2, barWidth - TAB_BAR_PADDING_X - PILL_WIDTH),
     );
-    const targetScaleX = targetWidth / PILL_BASE_WIDTH;
-    // scaleX bekerja di sekitar titik tengah pill (lebar dasar 100):
-    // tepi kiri visual = tx + 50 - 50*scaleX, jadi tx berikut membuat
-    // tepi kiri visual tepat di targetLeft.
-    const targetTx = targetLeft - (PILL_BASE_WIDTH / 2) * (1 - targetScaleX);
-    Animated.parallel([
-      Animated.spring(pillLeft, {
-        toValue: targetTx,
-        friction: 9,
-        tension: 110,
-        useNativeDriver: true,
-      }),
-      Animated.spring(pillScaleX, {
-        toValue: targetScaleX,
-        friction: 9,
-        tension: 110,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [activeIndex, tabWidth, barWidth, tab, measuredWidths, pillLeft, pillScaleX]);
+    Animated.spring(pillLeft, {
+      toValue: targetLeft,
+      friction: 9,
+      tension: 110,
+      useNativeDriver: true,
+    }).start();
+  }, [activeIndex, tabWidth, barWidth, pillLeft]);
 
   const pressPill = (to: number) => {
     Animated.sequence([
@@ -215,15 +176,34 @@ function Shell() {
     );
   }, [authReady, account, setNotifPrompted]);
 
+  // Setelah LOGIN berhasil, aplikasi HARUS mendarat di beranda (tab
+  // Hari Ini), bukan di halaman yang terakhir dibuka. Penyebab bug yang
+  // dilaporkan arya (2026-12-07): `page` tidak pernah di-reset saat
+  // keluar/masuk akun — bila user keluar dari halaman "Akun &
+  // Sinkronisasi" lalu masuk lagi dalam sesi yang sama, `page` masih
+  // bernilai 'account' sehingga Shell langsung merender AccountScreen
+  // alih-alih beranda. Efek ini mengunci pendaratan ke beranda setiap
+  // kali akun berubah dari null menjadi terisi (login Google maupun tamu).
+  const prevAccountRef = useRef(account);
+  useEffect(() => {
+    const prev = prevAccountRef.current;
+    prevAccountRef.current = account;
+    if (account && !prev) {
+      setTab('today');
+      setPage(null);
+      setAuthStep('login');
+    }
+  }, [account]);
+
   if (!authReady) {
     return (
-      <GlassBackground>
+      <AppBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <View style={styles.loading}>
           <OwlAvatar size={72} />
           <ActivityIndicator size="large" color={BLUE} style={{ marginTop: 24 }} />
         </View>
-      </GlassBackground>
+      </AppBackground>
     );
   }
 
@@ -231,7 +211,7 @@ function Shell() {
   if (!account) {
     if (authStep === 'guest-name') {
       return (
-        <GlassBackground>
+        <AppBackground>
           <StatusBar style={isDark ? 'light' : 'dark'} />
           <GuestNameScreen
             onSubmit={(name) => {
@@ -239,17 +219,17 @@ function Shell() {
               setAuthStep('login');
             }}
           />
-        </GlassBackground>
+        </AppBackground>
       );
     }
     return (
-      <GlassBackground>
+      <AppBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <LoginScreen
           onGoogleLogin={(profile) => loginGoogle(profile)}
           onGuest={() => setAuthStep('guest-name')}
         />
-      </GlassBackground>
+      </AppBackground>
     );
   }
 
@@ -260,69 +240,69 @@ function Shell() {
 
   if (page === 'licenses') {
     return (
-      <GlassBackground>
+      <AppBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <LicensesScreen onBack={() => setPage(licensesReturn)} />
-      </GlassBackground>
+      </AppBackground>
     );
   }
   if (page === 'theme') {
     return (
-      <GlassBackground>
+      <AppBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <ThemeScreen onBack={() => setPage(null)} />
-      </GlassBackground>
+      </AppBackground>
     );
   }
   if (page === 'account') {
     return (
-      <GlassBackground>
+      <AppBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <AccountScreen onBack={() => setPage(null)} />
-      </GlassBackground>
+      </AppBackground>
     );
   }
   if (page === 'sharing') {
     return (
-      <GlassBackground>
+      <AppBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <SharingScreen onBack={() => setPage(null)} />
-      </GlassBackground>
+      </AppBackground>
     );
   }
   if (page === 'storage') {
     return (
-      <GlassBackground>
+      <AppBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <StorageScreen onBack={() => setPage(null)} />
-      </GlassBackground>
+      </AppBackground>
     );
   }
   if (page === 'settings') {
     return (
-      <GlassBackground>
+      <AppBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <SettingsScreen
           onBack={() => setPage(null)}
           onOpenWidget={() => setPage('widget')}
         />
-      </GlassBackground>
+      </AppBackground>
     );
   }
   if (page === 'widget') {
     return (
-      <GlassBackground>
+      <AppBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <WidgetScreen onBack={() => setPage('settings')} />
-      </GlassBackground>
+      </AppBackground>
     );
   }
   if (page === 'about') {
     return (
-      <GlassBackground>
+      <AppBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <AboutScreen onBack={() => setPage(null)} onOpenLicenses={() => openLicenses('about')} />
-      </GlassBackground>
+      </AppBackground>
     );
   }
 
@@ -330,10 +310,10 @@ function Shell() {
   // badge versi + tombol gear) — isinya menduplikasi layar Hari Ini.
   // Jarak aman dari status bar diatur di sini (insets.top).
   return (
-    <GlassBackground>
+    <AppBackground>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <View style={[styles.content, { paddingTop: insets.top + 10 }]}>
-        {tab === 'today' ? <TodayScreen /> : null}
+        {tab === 'today' ? <TodayScreen onOpenProfile={() => setTab('profile')} /> : null}
         {tab === 'schedule' ? <ScheduleScreen /> : null}
         {tab === 'tasks' ? <TasksScreen /> : null}
         {tab === 'notes' ? <NotesScreen /> : null}
@@ -346,27 +326,23 @@ function Shell() {
           { paddingBottom: insets.bottom + 10 },
         ]}
         {...tabPanResponder.panHandlers}>
-        <BlurView
-          intensity={isDark ? 55 : 75}
-          tint={isDark ? 'dark' : 'light'}
+        <View
           style={[
             styles.tabBar,
             { backgroundColor: theme.tabBar, borderColor: theme.glassBorder },
           ]}
           onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}>
-          {/* Gelembung kaca tab aktif — pill horizontal mengikuti konten,
-              berpindah + berubah lebar (lewat scaleX, native driver)
-              dengan animasi spring */}
+          {/* Pill indikator tab aktif (lebar tetap 56×32) di belakang
+              ikon — hanya translateX yang dianimasikan (native driver) */}
           {tabWidth > 0 ? (
             <Animated.View
               style={[
                 styles.tabPill,
                 {
+                  width: PILL_WIDTH,
                   height: PILL_HEIGHT,
-                  width: PILL_BASE_WIDTH,
                   transform: [
                     { translateX: Animated.add(pillLeft, dragX) },
-                    { scaleX: pillScaleX },
                     { scale: pillScale },
                   ],
                 },
@@ -394,37 +370,29 @@ function Shell() {
                 delayLongPress={220}
                 accessibilityLabel={t.label}
                 accessibilityState={{ selected: active }}>
-                {/* Lebar konten tab aktif diukur di sini (ikon + label),
-                    supaya pill tahu selebar apa ia harus mengembang. */}
-                <View
-                  style={styles.tabContent}
-                  onLayout={
-                    active
-                      ? (e) => {
-                          const w = e.nativeEvent.layout.width;
-                          if (w > 0 && measuredWidths[t.key] !== w) {
-                            setMeasuredWidths((prev) => ({ ...prev, [t.key]: w }));
-                          }
-                        }
-                      : undefined
-                  }>
+                {/* Ikon di atas, label di bawah ikon (layout vertikal) */}
+                <View style={styles.tabIconWrap}>
                   <TabIcon
                     tab={t.key}
                     size={22}
                     color={active ? '#fff' : theme.inactive}
                   />
-                  {active ? (
-                    <Text style={styles.tabLabelActive} numberOfLines={1}>
-                      {t.label}
-                    </Text>
-                  ) : null}
                 </View>
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    { color: active ? (isDark ? '#fff' : BLUE) : theme.inactive },
+                    active ? styles.tabLabelActive : undefined,
+                  ]}
+                  numberOfLines={1}>
+                  {t.label}
+                </Text>
               </TouchableOpacity>
             );
           })}
-        </BlurView>
+        </View>
       </View>
-    </GlassBackground>
+    </AppBackground>
   );
 }
 
@@ -478,13 +446,14 @@ const styles = StyleSheet.create({
   },
   tabBar: {
     alignItems: 'center',
-    borderRadius: 38,
+    borderRadius: TAB_BAR_HEIGHT / 2,
     borderWidth: 1,
     elevation: 10,
     flexDirection: 'row',
     height: TAB_BAR_HEIGHT,
     overflow: 'hidden',
     paddingHorizontal: TAB_BAR_PADDING_X,
+    paddingVertical: 8,
     shadowColor: '#03195b',
     shadowOffset: { height: 6, width: 0 },
     shadowOpacity: 0.18,
@@ -495,7 +464,9 @@ const styles = StyleSheet.create({
     left: 0,
     overflow: 'hidden',
     position: 'absolute',
-    top: (TAB_BAR_HEIGHT - PILL_HEIGHT) / 2,
+    // Pill sejajar dengan ikon (bukan di tengah bar): isi tombol
+    // (ikon 32 + gap 2 + label 14 = 48) berada di tengah area 56px.
+    top: 8 + (56 - (PILL_HEIGHT + 2 + 14)) / 2,
     elevation: 4,
     shadowColor: '#03195b',
     shadowOffset: { height: 3, width: 0 },
@@ -506,14 +477,17 @@ const styles = StyleSheet.create({
   tabButton: {
     alignItems: 'center',
     flex: 1,
-    height: TAB_BAR_HEIGHT - 12,
+    flexDirection: 'column',
+    gap: 2,
     justifyContent: 'center',
     zIndex: 1,
   },
-  tabContent: {
+  tabIconWrap: {
     alignItems: 'center',
-    flexDirection: 'row',
-    gap: 6,
+    height: PILL_HEIGHT,
+    justifyContent: 'center',
+    width: PILL_WIDTH,
   },
-  tabLabelActive: { color: '#fff', fontSize: 12, fontFamily: FONT.bold },
+  tabLabel: { fontSize: 11, fontFamily: FONT.medium, lineHeight: 14 },
+  tabLabelActive: { fontFamily: FONT.bold },
 });
