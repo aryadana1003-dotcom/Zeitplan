@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -85,10 +85,17 @@ function Shell() {
   // Pop-up statistik streak (dibuka dari Beranda & Profil).
   const [streakStatsOpen, setStreakStatsOpen] = useState(false);
   // Permintaan filter Tugas dari luar (kartu "tugas selesai" di Profil).
+  // PENTING (bug 2026-12-08): permintaan ini HARUS dikonsumsi SEKALI
+  // lalu dibersihkan. Sebelumnya ia tidak pernah dibersihkan, dan karena
+  // TasksScreen di-unmount tiap kali tab ditinggal lalu di-mount ulang
+  // tiap kali tab dibuka, useEffect di TasksScreen menerapkan filter
+  // 'selesai' yang sudah basi di SETIAP pembukaan layar Tugas — layar
+  // Tugas selalu terbuka di kategori Selesai, bukan Semua.
   const [tasksFilterRequest, setTasksFilterRequest] = useState<{
     filter: 'semua' | 'belum' | 'selesai';
     nonce: number;
   } | null>(null);
+  const clearTasksFilterRequest = useCallback(() => setTasksFilterRequest(null), []);
   const [licensesReturn, setLicensesReturn] = useState<SubPage | null>(null);
   const [authStep, setAuthStep] = useState<'login' | 'guest-name'>('login');
   const insets = useSafeAreaInsets();
@@ -345,7 +352,12 @@ function Shell() {
           />
         ) : null}
         {tab === 'schedule' ? <ScheduleScreen /> : null}
-        {tab === 'tasks' ? <TasksScreen filterRequest={tasksFilterRequest} /> : null}
+        {tab === 'tasks' ? (
+          <TasksScreen
+            filterRequest={tasksFilterRequest}
+            onFilterRequestConsumed={clearTasksFilterRequest}
+          />
+        ) : null}
         {tab === 'notes' ? <NotesScreen onOpenEditor={(note) => setNoteEditor({ note })} /> : null}
         {tab === 'profile' ? (
           <ProfileScreen
