@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Image,
@@ -79,6 +79,16 @@ export default function NotesScreen({
     const set = new Set(activeNotes.map((n) => n.topic));
     return ['Semua', ...Array.from(set)];
   }, [activeNotes]);
+
+  // Bila topik yang sedang difilter sudah tidak ada lagi (semua catatan
+  // topik itu dihapus/diubah topiknya), kembalikan ke 'Semua' — kalau
+  // tidak, daftar tampil kosong padahal catatan lain masih ada, dan
+  // chip topik itu sudah tidak tampil untuk dipilih (bug 2026-12-08).
+  useEffect(() => {
+    if (topicFilter !== 'Semua' && !topics.includes(topicFilter)) {
+      setTopicFilter('Semua');
+    }
+  }, [topics, topicFilter]);
 
   const notes = useMemo(
     () =>
