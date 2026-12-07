@@ -32,6 +32,12 @@ export interface AgendaItem {
    * di hari `day`.
    */
   date?: string;
+  /**
+   * Foto agenda (URI lokal dari galeri, dipilih saat menambah agenda).
+   * Bila ada, foto tampil di sel tanggal kalender dan di daftar agenda.
+   * Bila kosong, agenda tampil hanya dengan teks.
+   */
+  photoUri?: string;
 }
 
 export interface Subtask {
