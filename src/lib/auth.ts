@@ -59,6 +59,14 @@ export function getGoogleConfig(): GoogleConfig {
  * - `promptAsync`: buka halaman login resmi Google
  * - `handleResponse`: panggil saat `response` berubah; bila sukses,
  *   kembalikan profil Google, bila gagal kembalikan pesan error.
+ *
+ * PENTING: hook ini HANYA boleh dipanggil bila `getGoogleConfig()`
+ * mengembalikan `configured: true`. `Google.useAuthRequest` dari
+ * expo-auth-session melempar error saat komponen di-render bila
+ * `androidClientId` kosong — jadi LoginScreen hanya me-mount komponen
+ * yang memakai hook ini setelah memeriksa konfigurasi. Bila client ID
+ * belum diisi, layar login tetap tampil dan tombol Google menampilkan
+ * pesan setup belum selesai, tanpa crash.
  */
 export function useGoogleAuth() {
   const config = getGoogleConfig();
