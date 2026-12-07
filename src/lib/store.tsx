@@ -16,6 +16,7 @@ import type {
   AccountInfo,
   AgendaItem,
   Category,
+  NoteBlock,
   NoteItem,
   Priority,
   TaskItem,
@@ -51,6 +52,24 @@ export function computeStreak(completedDates: string[]): number {
   return streak;
 }
 
+/** Streak TERPANJANG yang pernah dicapai (dari seluruh riwayat tanggal). */
+export function computeLongestStreak(completedDates: string[]): number {
+  const set = new Set(completedDates);
+  let longest = 0;
+  for (const key of set) {
+    // Awal sebuah run: hari sebelumnya tidak ada di set.
+    if (set.has(addDaysKey(key, -1))) continue;
+    let run = 0;
+    let cursor = key;
+    while (set.has(cursor)) {
+      run += 1;
+      cursor = addDaysKey(cursor, 1);
+    }
+    if (run > longest) longest = run;
+  }
+  return longest;
+}
+
 function defaultAccount(): AccountInfo {
   return {
     mode: 'guest',
@@ -83,6 +102,13 @@ interface StoreApi {
   state: ZeitplanState;
   loaded: boolean;
   streak: number;
+  /** Streak terpanjang yang pernah dicapai (dihitung dari riwayat). */
+  longestStreak: number;
+  /** Jumlah hari berbeda dengan >= 1 tugas selesai. */
+  totalActiveDays: number;
+  /** false bila kartu streak disembunyikan dari layar Hari Ini. */
+  showStreakOnHome: boolean;
+  setShowStreakOnHome: (value: boolean) => void;
   /** Warna tema yang sedang aktif (sudah mengikuti pilihan Terang/Gelap/Sistem). */
   theme: ThemeColors;
   isDark: boolean;
@@ -121,7 +147,7 @@ interface StoreApi {
   /** Ubah agenda yang sudah ada (dipakai pop-up edit agenda). */
   updateAgenda: (id: string, patch: Partial<AgendaItem>) => void;
   deleteAgenda: (id: string) => void;
-  addNote: (title: string, body: string, topic: string, photos?: string[]) => void;
+  addNote: (title: string, body: string, topic: string, photos?: string[], blocks?: NoteBlock[]) => void;
   updateNote: (id: string, patch: Partial<NoteItem>) => void;
   /** Hapus catatan -> pindah ke Sampah (bisa dipulihkan 30 hari). */
   deleteNote: (id: string) => void;
@@ -421,7 +447,7 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     setState((s) => ({ ...s, agenda: s.agenda.filter((a) => a.id !== id) }));
   }, []);
 
-  const addNote = useCallback((title: string, body: string, topic: string, photos?: string[]) => {
+  const addNote = useCallback((title: string, body: string, topic: string, photos?: string[], blocks?: NoteBlock[]) => {
     const note: NoteItem = {
       id: uid(),
       title: title.trim() || 'Catatan baru',
@@ -429,6 +455,7 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
       topic: topic.trim() || 'Umum',
       updatedAt: todayKey(),
       photos: photos && photos.length > 0 ? photos : undefined,
+      blocks: blocks && blocks.length > 0 ? blocks : undefined,
       locked: false,
       deletedAt: null,
     };
@@ -486,11 +513,27 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
   }, [state.userName]);
 
   const streak = useMemo(() => computeStreak(state.completedDates), [state.completedDates]);
+  const longestStreak = useMemo(
+    () => computeLongestStreak(state.completedDates),
+    [state.completedDates],
+  );
+  const totalActiveDays = useMemo(
+    () => new Set(state.completedDates).size,
+    [state.completedDates],
+  );
+  const showStreakOnHome = state.showStreakOnHome !== false;
+  const setShowStreakOnHome = useCallback((value: boolean) => {
+    setState((s) => ({ ...s, showStreakOnHome: value }));
+  }, []);
 
   const value: StoreApi = {
     state,
     loaded,
     streak,
+    longestStreak,
+    totalActiveDays,
+    showStreakOnHome,
+    setShowStreakOnHome,
     theme,
     isDark,
     themeMode,
