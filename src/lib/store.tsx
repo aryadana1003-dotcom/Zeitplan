@@ -9,10 +9,11 @@ import React, {
 import { Appearance } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { buildSampleState } from '../data/sampleData';
-import { addDaysKey, todayKey } from './dates';
+import { addDaysKey, formatDateLong, todayKey } from './dates';
 import { resolveTheme } from './theme';
 import type { ThemeColors, ThemeMode } from './theme';
 import type {
+  AccountInfo,
   AgendaItem,
   Category,
   NoteItem,
@@ -23,6 +24,12 @@ import type {
 
 const STORAGE_KEY = '@zeitplan/v1';
 const THEME_KEY = '@zeitplan/theme-mode';
+const ACCOUNT_KEY = '@zeitplan/account';
+
+/** Username hanya boleh diganti 1x per 7 hari. */
+const USERNAME_CHANGE_DAYS = 7;
+/** Catatan di Sampah terhapus permanen setelah 30 hari. */
+const TRASH_KEEP_DAYS = 30;
 
 export function uid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -42,6 +49,34 @@ export function computeStreak(completedDates: string[]): number {
   return streak;
 }
 
+function defaultAccount(): AccountInfo {
+  return {
+    mode: 'guest',
+    name: '',
+    email: null,
+    photoUri: null,
+    googleId: null,
+    usernameChangedAt: null,
+    patternHash: null,
+    notifPrompted: false,
+    notifGranted: false,
+    updateNotifications: false,
+    sharedScheduleEnabled: false,
+  };
+}
+
+function parseAccount(raw: string | null): AccountInfo | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<AccountInfo>;
+    if (!parsed || (parsed.mode !== 'guest' && parsed.mode !== 'google')) return null;
+    if (typeof parsed.name !== 'string' || parsed.name.trim() === '') return null;
+    return { ...defaultAccount(), ...parsed, name: parsed.name.trim() };
+  } catch {
+    return null;
+  }
+}
+
 interface StoreApi {
   state: ZeitplanState;
   loaded: boolean;
@@ -51,6 +86,29 @@ interface StoreApi {
   isDark: boolean;
   themeMode: ThemeMode;
   setThemeMode: (mode: ThemeMode) => void;
+  /** Akun yang sedang masuk; null bila belum login / belum onboarding. */
+  account: AccountInfo | null;
+  /** true bila info akun sudah dibaca dari penyimpanan lokal. */
+  authReady: boolean;
+  loginGuest: (name: string) => void;
+  loginGoogle: (profile: {
+    name: string;
+    email: string;
+    photoUri: string | null;
+    googleId: string;
+  }) => void;
+  /** Keluar akun. Data jadwal/tugas/catatan tetap tersimpan di HP. */
+  logout: () => void;
+  /**
+   * Ganti username, maks. 1x per 7 hari. Mengembalikan ok=false beserta
+   * tanggal kapan boleh ganti lagi bila belum seminggu.
+   */
+  setUserName: (name: string) => { ok: boolean; nextAllowed?: string };
+  setProfilePhoto: (uri: string | null) => void;
+  setPatternHash: (hash: string | null) => void;
+  setNotifPrompted: (granted: boolean) => void;
+  setUpdateNotifications: (value: boolean) => void;
+  setSharedScheduleEnabled: (value: boolean) => void;
   toggleTask: (id: string) => void;
   addTask: (task: Omit<TaskItem, 'id' | 'createdAt' | 'done'>) => void;
   updateTask: (id: string, patch: Partial<TaskItem>) => void;
@@ -61,7 +119,12 @@ interface StoreApi {
   deleteAgenda: (id: string) => void;
   addNote: (title: string, body: string, topic: string) => void;
   updateNote: (id: string, patch: Partial<NoteItem>) => void;
+  /** Hapus catatan -> pindah ke Sampah (bisa dipulihkan 30 hari). */
   deleteNote: (id: string) => void;
+  restoreNote: (id: string) => void;
+  /** Hapus permanen dari Sampah. */
+  deleteNoteForever: (id: string) => void;
+  toggleNoteLock: (id: string, locked: boolean) => void;
   resetToSample: () => void;
   clearAll: () => void;
 }
@@ -82,9 +145,17 @@ function parseThemeMode(raw: string | null): ThemeMode {
   return 'system';
 }
 
+/** Hapus permanen catatan Sampah yang sudah lebih dari 30 hari. */
+function purgeOldTrash(notes: NoteItem[]): NoteItem[] {
+  const cutoff = addDaysKey(todayKey(), -TRASH_KEEP_DAYS);
+  return notes.filter((n) => !n.deletedAt || n.deletedAt >= cutoff);
+}
+
 export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<ZeitplanState>(EMPTY_STATE);
   const [loaded, setLoaded] = useState(false);
+  const [account, setAccount] = useState<AccountInfo | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [themeMode, setThemeModeState] = useState<ThemeMode>('system');
   const [systemScheme, setSystemScheme] = useState<'light' | 'dark' | null>(
     Appearance.getColorScheme(),
@@ -95,7 +166,8 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
         if (raw) {
-          setState(JSON.parse(raw) as ZeitplanState);
+          const parsed = JSON.parse(raw) as ZeitplanState;
+          setState({ ...parsed, notes: purgeOldTrash(parsed.notes ?? []) });
         } else {
           const sample = buildSampleState();
           setState(sample);
@@ -115,6 +187,16 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
         // biarkan default 'system'
       }
     })();
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(ACCOUNT_KEY);
+        setAccount(parseAccount(raw));
+      } catch {
+        setAccount(null);
+      } finally {
+        setAuthReady(true);
+      }
+    })();
   }, []);
 
   // Ikuti perubahan tema sistem HP saat mode = 'system'.
@@ -130,6 +212,11 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined);
   }, [state, loaded]);
 
+  const persistAccount = useCallback((next: AccountInfo) => {
+    setAccount(next);
+    AsyncStorage.setItem(ACCOUNT_KEY, JSON.stringify(next)).catch(() => undefined);
+  }, []);
+
   const setThemeMode = useCallback((mode: ThemeMode) => {
     setThemeModeState(mode);
     AsyncStorage.setItem(THEME_KEY, mode).catch(() => undefined);
@@ -138,6 +225,99 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
   const { colors: theme, isDark } = useMemo(
     () => resolveTheme(themeMode, systemScheme),
     [themeMode, systemScheme],
+  );
+
+  const loginGuest = useCallback(
+    (name: string) => {
+      const clean = name.trim();
+      if (!clean) return;
+      persistAccount({ ...defaultAccount(), mode: 'guest', name: clean });
+      setState((s) => ({ ...s, userName: clean }));
+    },
+    [persistAccount],
+  );
+
+  const loginGoogle = useCallback(
+    (profile: { name: string; email: string; photoUri: string | null; googleId: string }) => {
+      const clean = profile.name.trim() || 'Pengguna Google';
+      persistAccount({
+        ...defaultAccount(),
+        mode: 'google',
+        name: clean,
+        email: profile.email || null,
+        photoUri: profile.photoUri,
+        googleId: profile.googleId,
+      });
+      setState((s) => ({ ...s, userName: clean }));
+    },
+    [persistAccount],
+  );
+
+  const logout = useCallback(() => {
+    setAccount(null);
+    AsyncStorage.removeItem(ACCOUNT_KEY).catch(() => undefined);
+  }, []);
+
+  const setUserName = useCallback(
+    (name: string): { ok: boolean; nextAllowed?: string } => {
+      const clean = name.trim();
+      if (!clean || !account) return { ok: false };
+      if (clean === account.name) return { ok: true };
+      if (account.usernameChangedAt) {
+        const last = new Date(account.usernameChangedAt).getTime();
+        const next = last + USERNAME_CHANGE_DAYS * 24 * 60 * 60 * 1000;
+        if (Date.now() < next) {
+          const nextKey = todayKey();
+          const d = new Date(next);
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          return { ok: false, nextAllowed: formatDateLong(key || nextKey) };
+        }
+      }
+      persistAccount({ ...account, name: clean, usernameChangedAt: new Date().toISOString() });
+      setState((s) => ({ ...s, userName: clean }));
+      return { ok: true };
+    },
+    [account, persistAccount],
+  );
+
+  const setProfilePhoto = useCallback(
+    (uri: string | null) => {
+      if (!account) return;
+      persistAccount({ ...account, photoUri: uri });
+    },
+    [account, persistAccount],
+  );
+
+  const setPatternHash = useCallback(
+    (hash: string | null) => {
+      if (!account) return;
+      persistAccount({ ...account, patternHash: hash });
+    },
+    [account, persistAccount],
+  );
+
+  const setNotifPrompted = useCallback(
+    (granted: boolean) => {
+      if (!account) return;
+      persistAccount({ ...account, notifPrompted: true, notifGranted: granted });
+    },
+    [account, persistAccount],
+  );
+
+  const setUpdateNotifications = useCallback(
+    (value: boolean) => {
+      if (!account) return;
+      persistAccount({ ...account, updateNotifications: value });
+    },
+    [account, persistAccount],
+  );
+
+  const setSharedScheduleEnabled = useCallback(
+    (value: boolean) => {
+      if (!account) return;
+      persistAccount({ ...account, sharedScheduleEnabled: value });
+    },
+    [account, persistAccount],
   );
 
   const toggleTask = useCallback((id: string) => {
@@ -223,6 +403,8 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
       body,
       topic: topic.trim() || 'Umum',
       updatedAt: todayKey(),
+      locked: false,
+      deletedAt: null,
     };
     setState((s) => ({ ...s, notes: [note, ...s.notes] }));
   }, []);
@@ -237,7 +419,28 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const deleteNote = useCallback((id: string) => {
+    setState((s) => ({
+      ...s,
+      notes: s.notes.map((n) => (n.id === id ? { ...n, deletedAt: todayKey() } : n)),
+    }));
+  }, []);
+
+  const restoreNote = useCallback((id: string) => {
+    setState((s) => ({
+      ...s,
+      notes: s.notes.map((n) => (n.id === id ? { ...n, deletedAt: null } : n)),
+    }));
+  }, []);
+
+  const deleteNoteForever = useCallback((id: string) => {
     setState((s) => ({ ...s, notes: s.notes.filter((n) => n.id !== id) }));
+  }, []);
+
+  const toggleNoteLock = useCallback((id: string, locked: boolean) => {
+    setState((s) => ({
+      ...s,
+      notes: s.notes.map((n) => (n.id === id ? { ...n, locked } : n)),
+    }));
   }, []);
 
   const resetToSample = useCallback(() => {
@@ -266,6 +469,17 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     isDark,
     themeMode,
     setThemeMode,
+    account,
+    authReady,
+    loginGuest,
+    loginGoogle,
+    logout,
+    setUserName,
+    setProfilePhoto,
+    setPatternHash,
+    setNotifPrompted,
+    setUpdateNotifications,
+    setSharedScheduleEnabled,
     toggleTask,
     addTask,
     updateTask,
@@ -277,6 +491,9 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     addNote,
     updateNote,
     deleteNote,
+    restoreNote,
+    deleteNoteForever,
+    toggleNoteLock,
     resetToSample,
     clearAll,
   };
@@ -311,3 +528,5 @@ export const CATEGORIES: Category[] = [
 ];
 
 export const PRIORITIES: Priority[] = ['tinggi', 'sedang', 'rendah'];
+
+export const USERNAME_CHANGE_DAYS_LABEL = `${USERNAME_CHANGE_DAYS} hari`;
