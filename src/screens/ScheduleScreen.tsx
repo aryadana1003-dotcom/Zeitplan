@@ -11,10 +11,14 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { captureRef } from 'react-native-view-shot';
+import * as MediaLibrary from 'expo-media-library';
+import * as Sharing from 'expo-sharing';
 import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Download,
   Plus,
   Table2,
   Trash2,
@@ -33,7 +37,7 @@ import {
   todayKey,
   todayWeekday,
 } from '../lib/dates';
-import { CATEGORY_COLORS } from '../types';
+import { CATEGORY_COLORS, categoryOnColor } from '../types';
 import type { AgendaItem, Category } from '../types';
 import {
   FONT,
@@ -75,6 +79,26 @@ const MONTHS_ID = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
 
+/**
+ * Palet TERANG eksplisit untuk tabel mingguan: tabel SELALU tampil
+ * putih (latar putih, teks gelap) walau aplikasi sedang mode gelap —
+ * supaya chip status (mis. "Terjadwal") tetap terbaca. Laporan arya
+ * 2026-12-08: di mode gelap, chip "Terjadwal" biru di atas biru hampir
+ * tidak terbaca. Semua warna di dalam pop-up tabel memakai LIGHT_TABLE,
+ * bukan `theme`.
+ */
+const LIGHT_TABLE = {
+  card: '#FFFFFF',
+  text: '#03195b',
+  muted: '#4B5E80',
+  border: '#D7E3F7',
+  rowAlt: '#F1F5FE',
+  headerText: '#FFFFFF',
+};
+
+/** Pilihan lebar (resolusi) unduhan PNG tabel, diatur manual. */
+const PNG_WIDTHS = [720, 1080, 1440] as const;
+
 export default function ScheduleScreen() {
   const { state, account, addAgenda, updateAgenda, deleteAgenda } = useZeitplan();
   const { theme } = useTheme();
@@ -88,6 +112,14 @@ export default function ScheduleScreen() {
   const [dayDetail, setDayDetail] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AgendaItem | null>(null);
   const [weekTableOpen, setWeekTableOpen] = useState(false);
+  // Unduh tabel mingguan sebagai PNG (react-native-view-shot).
+  // Ref bertipe `any`: @types/react-native 0.73 mendeklarasikan View
+  // sebagai ForwardRefExoticComponent sehingga `useRef<View>` terurai
+  // ke tipe komponen, bukan instance — captureRef menolaknya.
+  const tableShotRef = useRef<any>(null);
+  const tableHeightRef = useRef(0);
+  const [pngWidth, setPngWidth] = useState<number>(1080);
+  const [pngBusy, setPngBusy] = useState(false);
   const [title, setTitle] = useState('');
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('10:00');
@@ -198,6 +230,69 @@ export default function ScheduleScreen() {
       monthListRef.current?.scrollToOffset({ offset: clamped * MONTH_WIDTH, animated: true });
     }
     setMonthIndex(clamped);
+  };
+
+  /**
+   * Unduh SELURUH tabel mingguan sebagai PNG ke galeri. Yang ditangkap
+   * adalah View isi tabel (lebar penuh 640, BUKAN ScrollView-nya) —
+   * jadi PNG memuat semua kolom & baris, bukan hanya bagian yang
+   * terlihat di layar. `collapsable={false}` wajib di Android supaya
+   * view bisa ditangkap. Resolusi (lebar px) dipilih manual; tinggi
+   * dihitung proporsional dari tinggi tabel yang terukur.
+   * CATATAN JUJUR: react-native-view-shot adalah modul native — di
+   * Expo Go modulnya tidak tersedia sehingga unduhan gagal dengan
+   * pesan yang menjelaskan; fitur ini jalan penuh di APK hasil build.
+   */
+  const downloadTablePng = async () => {
+    if (!tableShotRef.current) return;
+    if (tableHeightRef.current <= 0) {
+      Alert.alert('Tabel belum siap', 'Tunggu sebentar lalu coba unduh lagi.');
+      return;
+    }
+    setPngBusy(true);
+    try {
+      const uri = await captureRef(tableShotRef, {
+        format: 'png',
+        quality: 1,
+        width: pngWidth,
+        height: Math.round((pngWidth * tableHeightRef.current) / 640),
+      });
+      const perm = await MediaLibrary.requestPermissionsAsync();
+      if (perm.status !== 'granted') {
+        Alert.alert(
+          'Izin galeri dibutuhkan',
+          'Izinkan Zeitplan mengakses galeri supaya tabel bisa disimpan sebagai PNG.',
+        );
+        return;
+      }
+      await MediaLibrary.saveToLibraryAsync(uri);
+      Alert.alert(
+        'Tabel tersimpan',
+        `Tabel mingguan (${pngWidth} px) tersimpan di galeri.`,
+        [
+          { text: 'Tutup', style: 'cancel' },
+          {
+            text: 'Bagikan',
+            onPress: async () => {
+              try {
+                if (await Sharing.isAvailableAsync()) {
+                  await Sharing.shareAsync(uri, { dialogTitle: 'Bagikan tabel mingguan' });
+                }
+              } catch {
+                Alert.alert('Gagal membagikan', 'Tabel tidak bisa dibagikan. Coba lagi.');
+              }
+            },
+          },
+        ],
+      );
+    } catch {
+      Alert.alert(
+        'Unduh PNG belum bisa di sini',
+        'Penangkapan gambar butuh modul native yang tidak tersedia di Expo Go. Pasang APK Zeitplan hasil build, lalu coba unduh lagi.',
+      );
+    } finally {
+      setPngBusy(false);
+    }
   };
 
   // Minggu ini (Senin-Minggu) untuk tabel mingguan.
@@ -330,7 +425,7 @@ export default function ScheduleScreen() {
               'Belum ada jadwal yang dibagikan kepadamu. Minta pemilik jadwal membagikan tautannya, lalu jadwal bersama akan muncul di sini.',
             )
           }>
-          <Users size={20} color={BLUE} />
+          <Users size={20} color={theme.accent} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.sharedTitle, { color: theme.text }]}>Jadwal bersama</Text>
             <Text style={[styles.sharedSub, { color: theme.muted }]}>
@@ -348,8 +443,8 @@ export default function ScheduleScreen() {
             style={[styles.tableButton, { backgroundColor: theme.card, borderColor: theme.glassBorder }]}
             onPress={() => setWeekTableOpen(true)}
             accessibilityLabel="Lihat tabel mingguan">
-            <Table2 size={18} color={BLUE} />
-            <Text style={[styles.tableButtonText, { color: BLUE }]}>Tabel</Text>
+            <Table2 size={18} color={theme.accent} />
+            <Text style={[styles.tableButtonText, { color: theme.accent }]}>Tabel</Text>
           </TouchableOpacity>
         }
       />
@@ -589,7 +684,7 @@ export default function ScheduleScreen() {
               key={c}
               style={[styles.catButton, { backgroundColor: category === c ? CATEGORY_COLORS[c] : theme.chipBg }]}
               onPress={() => setCategory(c)}>
-              <Text style={[styles.catButtonText, { color: category === c ? '#fff' : theme.text }]}>{c}</Text>
+              <Text style={[styles.catButtonText, { color: category === c ? categoryOnColor(c) : theme.text }]}>{c}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -614,14 +709,24 @@ export default function ScheduleScreen() {
         ) : null}
       </CenteredModal>
 
-      {/* Tabel seluruh jadwal satu minggu */}
-      <CenteredModal wide visible={weekTableOpen} onClose={() => setWeekTableOpen(false)}>
-        <Text style={[styles.modalTitle, { color: theme.text }]}>Tabel mingguan</Text>
-        <Text style={[styles.modalSub, { color: theme.muted }]}>
+      {/* Tabel seluruh jadwal satu minggu — SELALU tampil putih
+          (forceLight + palet LIGHT_TABLE), walau aplikasi mode gelap.
+          Di bawah tabel ada pilihan resolusi + tombol Unduh PNG. */}
+      <CenteredModal wide forceLight visible={weekTableOpen} onClose={() => setWeekTableOpen(false)}>
+        <Text style={[styles.modalTitle, { color: LIGHT_TABLE.text }]}>Tabel mingguan</Text>
+        <Text style={[styles.modalSub, { color: LIGHT_TABLE.muted }]}>
           {formatDateShort(weekDays[0])} – {formatDateLong(weekDays[6])} · Agenda & tugas minggu ini
         </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View style={{ width: 640 }}>
+          {/* View yang ditangkap untuk PNG: lebar penuh 640 (semua kolom),
+              collapsable={false} wajib di Android. */}
+          <View
+            ref={tableShotRef}
+            collapsable={false}
+            onLayout={(e) => {
+              tableHeightRef.current = e.nativeEvent.layout.height;
+            }}
+            style={{ width: 640, backgroundColor: LIGHT_TABLE.card }}>
             <LinearGradient
               colors={[BLUE, BLUE_LIGHT]}
               start={{ x: 0, y: 0 }}
@@ -639,16 +744,16 @@ export default function ScheduleScreen() {
                 <View
                   style={[
                     styles.tableDayRow,
-                    { backgroundColor: idx % 2 === 0 ? theme.inputBg : 'transparent' },
+                    { backgroundColor: idx % 2 === 0 ? LIGHT_TABLE.rowAlt : 'transparent' },
                   ]}>
-                  <Text style={[styles.td, styles.tdBold, { width: 74, color: theme.text }]}>
+                  <Text style={[styles.td, styles.tdBold, { width: 74, color: LIGHT_TABLE.text }]}>
                     {dayNameShort(row.day)}
                   </Text>
-                  <Text style={[styles.td, { width: 64, color: theme.text }]}>
+                  <Text style={[styles.td, { width: 64, color: LIGHT_TABLE.text }]}>
                     {formatDateShort(row.dateKey)}
                   </Text>
-                  <Text style={[styles.td, { width: 92, color: theme.muted }]}>—</Text>
-                  <Text style={[styles.td, { width: 200, color: theme.muted }]}>
+                  <Text style={[styles.td, { width: 92, color: LIGHT_TABLE.muted }]}>—</Text>
+                  <Text style={[styles.td, { width: 200, color: LIGHT_TABLE.muted }]}>
                     {row.items.length === 0 ? 'Tidak ada agenda/tugas' : `${row.items.length} item`}
                   </Text>
                   <Text style={[styles.td, { width: 96 }]}> </Text>
@@ -659,19 +764,19 @@ export default function ScheduleScreen() {
                     key={item.id}
                     style={[
                       styles.tableRow,
-                      { backgroundColor: idx % 2 === 0 ? theme.inputBg : 'transparent', borderTopColor: theme.border },
+                      { backgroundColor: idx % 2 === 0 ? LIGHT_TABLE.rowAlt : 'transparent', borderTopColor: LIGHT_TABLE.border },
                     ]}>
-                    <Text style={[styles.td, { width: 74, color: theme.muted }]}>{dayNameShort(row.day)}</Text>
-                    <Text style={[styles.td, { width: 64, color: theme.muted }]}>{formatDateShort(row.dateKey)}</Text>
-                    <Text style={[styles.td, { width: 92, color: theme.text }]}>{item.time}</Text>
-                    <Text style={[styles.td, styles.tdBold, { width: 200, color: item.done ? theme.muted : theme.text }]}>
+                    <Text style={[styles.td, { width: 74, color: LIGHT_TABLE.muted }]}>{dayNameShort(row.day)}</Text>
+                    <Text style={[styles.td, { width: 64, color: LIGHT_TABLE.muted }]}>{formatDateShort(row.dateKey)}</Text>
+                    <Text style={[styles.td, { width: 92, color: LIGHT_TABLE.text }]}>{item.time}</Text>
+                    <Text style={[styles.td, styles.tdBold, { width: 200, color: item.done ? LIGHT_TABLE.muted : LIGHT_TABLE.text }]}>
                       {item.title}
                     </Text>
                     <View style={{ width: 96, justifyContent: 'center' }}>
                       {item.priority ? (
                         <PriorityBadge priority={item.priority as 'tinggi' | 'sedang' | 'rendah'} />
                       ) : (
-                        <Text style={[styles.td, { color: theme.muted }]}>—</Text>
+                        <Text style={[styles.td, { color: LIGHT_TABLE.muted }]}>—</Text>
                       )}
                     </View>
                     <View style={{ width: 84, justifyContent: 'center' }}>
@@ -685,7 +790,7 @@ export default function ScheduleScreen() {
                                 : item.status === 'Terlewat'
                                   ? '#FEE2E2'
                                   : item.status === 'Terjadwal'
-                                    ? theme.blueSoft
+                                    ? '#DBEAFE'
                                     : '#FEF3C7',
                           },
                         ]}>
@@ -699,7 +804,7 @@ export default function ScheduleScreen() {
                                   : item.status === 'Terlewat'
                                     ? '#B91C1C'
                                     : item.status === 'Terjadwal'
-                                      ? BLUE
+                                      ? '#1D4ED8'
                                       : '#B45309',
                             },
                           ]}>
@@ -713,6 +818,42 @@ export default function ScheduleScreen() {
             ))}
           </View>
         </ScrollView>
+
+        {/* Unduh tabel sebagai PNG — resolusi diatur manual */}
+        <Text style={[styles.formLabel, { color: LIGHT_TABLE.muted, marginTop: 16 }]}>
+          Resolusi unduhan (lebar)
+        </Text>
+        <View style={styles.chipRow}>
+          {PNG_WIDTHS.map((w) => (
+            <TouchableOpacity
+              key={w}
+              style={[
+                styles.resButton,
+                { backgroundColor: pngWidth === w ? BLUE : LIGHT_TABLE.rowAlt },
+              ]}
+              onPress={() => setPngWidth(w)}
+              accessibilityLabel={`Resolusi ${w} piksel`}>
+              <Text
+                style={[
+                  styles.resButtonText,
+                  { color: pngWidth === w ? '#fff' : LIGHT_TABLE.text },
+                ]}>
+                {w} px
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <View style={{ marginTop: 4 }}>
+          <PrimaryButton
+            label={pngBusy ? 'Mengunduh…' : 'Unduh PNG'}
+            icon={<Download size={18} color="#fff" />}
+            onPress={downloadTablePng}
+            disabled={pngBusy}
+          />
+        </View>
+        <Text style={[styles.pngHint, { color: LIGHT_TABLE.muted }]}>
+          PNG memuat seluruh tabel (semua kolom & baris) dan tersimpan di galeri.
+        </Text>
       </CenteredModal>
     </ScrollView>
   );
@@ -852,4 +993,11 @@ const styles = StyleSheet.create({
   tdBold: { fontFamily: FONT.bold },
   statusChip: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   statusText: { fontSize: 11, fontFamily: FONT.bold },
+  resButton: {
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  resButtonText: { fontSize: 12, fontFamily: FONT.bold },
+  pngHint: { fontFamily: FONT.regular, fontSize: 11, lineHeight: 16, marginTop: 10, textAlign: 'center' },
 });
