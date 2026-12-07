@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 import { ShieldCheck, User } from 'lucide-react-native';
-import { completeAuthSession, useGoogleAuth } from '../lib/auth';
+import { completeAuthSession, getGoogleConfig, useGoogleAuth } from '../lib/auth';
 import type { GoogleProfile } from '../lib/auth';
 import { useTheme } from '../lib/store';
 import { BLUE, FONT, OwlImage } from '../components/ui';
@@ -37,36 +37,16 @@ export default function LoginScreen({
 }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const { config, request, response, promptAsync, handleResponse } = useGoogleAuth();
+  const config = getGoogleConfig();
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!response) return;
-    (async () => {
-      setBusy(true);
-      const result = await handleResponse();
-      setBusy(false);
-      if (result.ok) {
-        onGoogleLogin(result.profile);
-      } else if (result.error !== 'Login dibatalkan.') {
-        Alert.alert('Login Google', result.error);
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [response]);
-
-  const onGooglePress = () => {
-    if (!config.configured) {
-      Alert.alert(
-        'Login Google belum siap',
-        'Akun Google Cloud untuk Zeitplan belum disiapkan (Client ID masih kosong di app.json). ' +
-          'Ikuti langkah di GOOGLE_SETUP.md di repo, lalu rebuild aplikasinya. ' +
-          'Sementara itu kamu bisa masuk tanpa akun.',
-      );
-      return;
-    }
-    if (!request) return;
-    void promptAsync();
+  const onGoogleNotReadyPress = () => {
+    Alert.alert(
+      'Login Google belum siap',
+      'Akun Google Cloud untuk Zeitplan belum disiapkan (Client ID masih kosong di app.json). ' +
+        'Ikuti langkah di GOOGLE_SETUP.md di repo, lalu rebuild aplikasinya. ' +
+        'Sementara itu kamu bisa masuk tanpa akun.',
+    );
   };
 
   return (
@@ -88,15 +68,23 @@ export default function LoginScreen({
       </View>
 
       <View style={styles.body}>
-        <TouchableOpacity
-          style={[styles.googleButton, { backgroundColor: theme.card, borderColor: theme.border }]}
-          onPress={onGooglePress}
-          disabled={busy}>
-          <View style={styles.googleG}>
-            <Text style={styles.googleGText}>G</Text>
-          </View>
-          <Text style={[styles.googleText, { color: theme.text }]}>Lanjutkan dengan Google</Text>
-        </TouchableOpacity>
+        {config.configured ? (
+          <GoogleSignInButton
+            onGoogleLogin={onGoogleLogin}
+            busy={busy}
+            setBusy={setBusy}
+          />
+        ) : (
+          <TouchableOpacity
+            style={[styles.googleButton, { backgroundColor: theme.card, borderColor: theme.border }]}
+            onPress={onGoogleNotReadyPress}
+            disabled={busy}>
+            <View style={styles.googleG}>
+              <Text style={styles.googleGText}>G</Text>
+            </View>
+            <Text style={[styles.googleText, { color: theme.text }]}>Lanjutkan dengan Google</Text>
+          </TouchableOpacity>
+        )}
         {!config.configured ? (
           <Text style={[styles.setupNote, { color: theme.muted }]}>
             Login Google masih menunggu setup di Google Cloud Console
@@ -125,6 +113,56 @@ export default function LoginScreen({
         </View>
       </View>
     </View>
+  );
+}
+
+/**
+ * Tombol Google yang sesungguhnya. Komponen ini HANYA di-mount bila
+ * client ID Google sudah terisi — karena `useGoogleAuth` (dan
+ * `Google.useAuthRequest` di dalamnya) melempar error saat render bila
+ * `androidClientId` kosong, dan error itu membuat seluruh layar login
+ * crash sebelum pengguna sempat menekan apa pun.
+ */
+function GoogleSignInButton({
+  onGoogleLogin,
+  busy,
+  setBusy,
+}: {
+  onGoogleLogin: (profile: GoogleProfile) => void;
+  busy: boolean;
+  setBusy: (value: boolean) => void;
+}) {
+  const { theme } = useTheme();
+  const { request, response, promptAsync, handleResponse } = useGoogleAuth();
+
+  useEffect(() => {
+    if (!response) return;
+    (async () => {
+      setBusy(true);
+      const result = await handleResponse();
+      setBusy(false);
+      if (result.ok) {
+        onGoogleLogin(result.profile);
+      } else if (result.error !== 'Login dibatalkan.') {
+        Alert.alert('Login Google', result.error);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [response]);
+
+  return (
+    <TouchableOpacity
+      style={[styles.googleButton, { backgroundColor: theme.card, borderColor: theme.border }]}
+      onPress={() => {
+        if (!request) return;
+        void promptAsync();
+      }}
+      disabled={busy}>
+      <View style={styles.googleG}>
+        <Text style={styles.googleGText}>G</Text>
+      </View>
+      <Text style={[styles.googleText, { color: theme.text }]}>Lanjutkan dengan Google</Text>
+    </TouchableOpacity>
   );
 }
 
