@@ -1,18 +1,36 @@
 import React from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useZeitplan } from '../lib/store';
 import {
-  BLUE,
-  Card,
-  MUTED,
-  NAVY,
-  OwlAvatar,
-  SectionTitle,
-  YELLOW,
-} from '../components/ui';
+  Check,
+  Flame,
+  ListChecks,
+  Lock,
+  Monitor,
+  Moon,
+  NotebookPen,
+  RotateCcw,
+  Sun,
+  Trash2,
+  Users,
+} from 'lucide-react-native';
+import { useTheme, useZeitplan } from '../lib/store';
+import type { ThemeMode } from '../lib/theme';
+import { BLUE, Card, OwlAvatar, SectionTitle } from '../components/ui';
+
+const THEME_OPTIONS: {
+  mode: ThemeMode;
+  label: string;
+  desc: string;
+  icon: React.ReactNode;
+}[] = [
+  { mode: 'light', label: 'Terang', desc: 'Tampilan terang', icon: <Sun size={20} color={BLUE} /> },
+  { mode: 'dark', label: 'Gelap', desc: 'Nyaman di malam hari', icon: <Moon size={20} color={BLUE} /> },
+  { mode: 'system', label: 'Sistem', desc: 'Mengikuti pengaturan HP', icon: <Monitor size={20} color={BLUE} /> },
+];
 
 export default function ProfileScreen() {
   const { state, streak, resetToSample, clearAll } = useZeitplan();
+  const { theme, themeMode, setThemeMode } = useTheme();
   const doneCount = state.tasks.filter((t) => t.done).length;
 
   const confirmClear = () => {
@@ -30,29 +48,63 @@ export default function ProfileScreen() {
     <ScrollView style={styles.root} showsVerticalScrollIndicator={false}>
       <View style={styles.profileHead}>
         <OwlAvatar size={72} />
-        <Text style={styles.name}>{state.userName}</Text>
-        <Text style={styles.tagline}>Pengguna Zeitplan · v1.0.0 (lokal)</Text>
+        <Text style={[styles.name, { color: theme.text }]}>{state.userName}</Text>
+        <Text style={[styles.tagline, { color: theme.muted }]}>Pengguna Zeitplan · v1.0.0 (lokal)</Text>
       </View>
 
       <View style={styles.statsRow}>
         <Card style={styles.stat}>
-          <Text style={styles.statNumber}>🔥 {streak}</Text>
-          <Text style={styles.statLabel}>hari streak</Text>
+          <Flame size={20} color="#F97316" fill="#F97316" />
+          <Text style={[styles.statNumber, { color: theme.text }]}>{streak}</Text>
+          <Text style={[styles.statLabel, { color: theme.muted }]}>hari streak</Text>
         </Card>
         <Card style={styles.stat}>
-          <Text style={styles.statNumber}>✅ {doneCount}</Text>
-          <Text style={styles.statLabel}>tugas selesai</Text>
+          <ListChecks size={20} color={BLUE} />
+          <Text style={[styles.statNumber, { color: theme.text }]}>{doneCount}</Text>
+          <Text style={[styles.statLabel, { color: theme.muted }]}>tugas selesai</Text>
         </Card>
         <Card style={styles.stat}>
-          <Text style={styles.statNumber}>📝 {state.notes.length}</Text>
-          <Text style={styles.statLabel}>catatan</Text>
+          <NotebookPen size={20} color={BLUE} />
+          <Text style={[styles.statNumber, { color: theme.text }]}>{state.notes.length}</Text>
+          <Text style={[styles.statLabel, { color: theme.muted }]}>catatan</Text>
         </Card>
       </View>
 
+      <SectionTitle title="Pengaturan" subtitle="Tampilan aplikasi." />
+      <Card style={styles.settingsCard}>
+        <Text style={[styles.settingsLabel, { color: theme.text }]}>Tema</Text>
+        {THEME_OPTIONS.map((opt) => {
+          const active = themeMode === opt.mode;
+          return (
+            <TouchableOpacity
+              key={opt.mode}
+              style={[
+                styles.themeRow,
+                {
+                  backgroundColor: active ? theme.blueSoft : 'transparent',
+                  borderColor: active ? BLUE : theme.border,
+                },
+              ]}
+              onPress={() => setThemeMode(opt.mode)}
+              accessibilityState={{ selected: active }}>
+              {opt.icon}
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.themeLabel, { color: theme.text }]}>{opt.label}</Text>
+                <Text style={[styles.themeDesc, { color: theme.muted }]}>{opt.desc}</Text>
+              </View>
+              {active ? <Check size={20} color={BLUE} strokeWidth={3} /> : null}
+            </TouchableOpacity>
+          );
+        })}
+      </Card>
+
       <SectionTitle title="Akun & sinkronisasi" subtitle="v1 lokal dulu — tanpa server, tanpa akun." />
       <Card style={styles.v2Card}>
-        <Text style={styles.v2Title}>🔐 Login dengan Google</Text>
-        <Text style={styles.v2Body}>
+        <View style={styles.v2Head}>
+          <Lock size={18} color={theme.text} />
+          <Text style={[styles.v2Title, { color: theme.text }]}>Login dengan Google</Text>
+        </View>
+        <Text style={[styles.v2Body, { color: theme.muted }]}>
           Segera hadir di v2. Di v1, Zeitplan bisa dipakai penuh tanpa akun —
           datamu hanya tersimpan di HP ini.
         </Text>
@@ -62,8 +114,11 @@ export default function ProfileScreen() {
       </Card>
 
       <Card style={styles.v2Card}>
-        <Text style={styles.v2Title}>👥 Berbagi jadwal</Text>
-        <Text style={styles.v2Body}>
+        <View style={styles.v2Head}>
+          <Users size={18} color={theme.text} />
+          <Text style={[styles.v2Title, { color: theme.text }]}>Berbagi jadwal</Text>
+        </View>
+        <Text style={[styles.v2Body, { color: theme.muted }]}>
           Segera hadir di v2. Nanti kamu bisa berbagi jadwal ke maks. 50 orang.
           Penerima hanya bisa melihat & menerima notifikasi yang sama; edit
           hanya kalau pemilik memberi izin khusus.
@@ -75,28 +130,30 @@ export default function ProfileScreen() {
 
       <SectionTitle title="Data" />
       <Card>
-        <Text style={styles.dataText}>
+        <Text style={[styles.dataText, { color: theme.muted }]}>
           Data tersimpan lokal di HP (AsyncStorage). Data contoh bisa dimuat
           ulang atau dihapus seluruhnya.
         </Text>
         <TouchableOpacity style={styles.actionButton} onPress={resetToSample}>
-          <Text style={styles.actionText}>↺ Muat ulang data contoh</Text>
+          <RotateCcw size={16} color={BLUE} />
+          <Text style={styles.actionText}>Muat ulang data contoh</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.actionButton} onPress={confirmClear}>
-          <Text style={[styles.actionText, { color: '#EF4444' }]}>🗑 Hapus semua data</Text>
+          <Trash2 size={16} color={theme.danger} />
+          <Text style={[styles.actionText, { color: theme.danger }]}>Hapus semua data</Text>
         </TouchableOpacity>
       </Card>
 
       <SectionTitle title="Tentang Zeitplan" />
       <Card>
-        <Text style={styles.aboutText}>
+        <Text style={[styles.aboutText, { color: theme.muted }]}>
           Zeitplan (bahasa Jerman: jadwal) — aplikasi produktivitas untuk
           jadwal, tugas, catatan, proyek, dan rencana dalam satu tempat.
           Gratis, tanpa iklan, tanpa langganan. Maskot: Mister Owl 🦉
         </Text>
-        <Text style={styles.aboutText}>Versi 1.0.0 · Lisensi MIT (lihat LICENSE)</Text>
-        <Text style={styles.aboutText}>Landing page: zeitplan.my.id</Text>
-        <Text style={styles.aboutText}>
+        <Text style={[styles.aboutText, { color: theme.muted }]}>Versi 1.0.0 · Lisensi MIT (lihat LICENSE)</Text>
+        <Text style={[styles.aboutText, { color: theme.muted }]}>Landing page: zeitplan.my.id</Text>
+        <Text style={[styles.aboutText, { color: theme.muted }]}>
           Pustaka sumber terbuka yang dipakai tercantum di THIRD-PARTY-LICENSES.md
         </Text>
       </Card>
@@ -108,15 +165,29 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, paddingHorizontal: 16 },
   profileHead: { alignItems: 'center', marginTop: 16 },
-  name: { color: NAVY, fontSize: 22, fontWeight: '800', marginTop: 10 },
-  tagline: { color: MUTED, fontSize: 13, marginTop: 2 },
+  name: { fontSize: 22, fontWeight: '800', marginTop: 10 },
+  tagline: { fontSize: 13, marginTop: 2 },
   statsRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  stat: { alignItems: 'center', flex: 1, padding: 14 },
-  statNumber: { color: NAVY, fontSize: 17, fontWeight: '800' },
-  statLabel: { color: MUTED, fontSize: 11, marginTop: 4 },
+  stat: { alignItems: 'center', flex: 1, gap: 4, padding: 14 },
+  statNumber: { fontSize: 17, fontWeight: '800' },
+  statLabel: { fontSize: 11, marginTop: 2 },
+  settingsCard: { gap: 8 },
+  settingsLabel: { fontSize: 15, fontWeight: '800', marginBottom: 4 },
+  themeRow: {
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  themeLabel: { fontSize: 14, fontWeight: '700' },
+  themeDesc: { fontSize: 12, marginTop: 1 },
   v2Card: { marginBottom: 12 },
-  v2Title: { color: NAVY, fontSize: 15, fontWeight: '800' },
-  v2Body: { color: MUTED, fontSize: 13, lineHeight: 19, marginVertical: 8 },
+  v2Head: { alignItems: 'center', flexDirection: 'row', gap: 6 },
+  v2Title: { fontSize: 15, fontWeight: '800' },
+  v2Body: { fontSize: 13, lineHeight: 19, marginVertical: 8 },
   v2Button: {
     alignItems: 'center',
     backgroundColor: BLUE,
@@ -125,8 +196,8 @@ const styles = StyleSheet.create({
   },
   v2ButtonDisabled: { backgroundColor: '#CBD5E1' },
   v2ButtonText: { color: '#fff', fontWeight: '700' },
-  dataText: { color: MUTED, fontSize: 13, lineHeight: 19 },
-  actionButton: { paddingVertical: 10 },
+  dataText: { fontSize: 13, lineHeight: 19 },
+  actionButton: { alignItems: 'center', flexDirection: 'row', gap: 6, paddingVertical: 10 },
   actionText: { color: BLUE, fontSize: 14, fontWeight: '700' },
-  aboutText: { color: MUTED, fontSize: 13, lineHeight: 19, marginBottom: 6 },
+  aboutText: { fontSize: 13, lineHeight: 19, marginBottom: 6 },
 });
