@@ -1,8 +1,21 @@
-import React from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { Camera, ChevronRight, HandHeart, Scale, Send, Music2 } from 'lucide-react-native';
+import React, { useState } from 'react';
+import { Alert, Image, Linking, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Asset } from 'expo-asset';
+import * as MediaLibrary from 'expo-media-library';
+import * as Sharing from 'expo-sharing';
+import { Camera, ChevronRight, Download, HandHeart, Scale, Send, Share2, Music2 } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
-import { BLUE, Card, FONT, OwlImage, SubPageHeader } from '../components/ui';
+import { BLUE, Card, CenteredModal, FONT, OwlImage, SubPageHeader } from '../components/ui';
+
+/** Gambar QRIS Traktir admin (assets/qris-traktir.jpg, sudah dikecilkan). */
+const QRIS_IMAGE = require('../../assets/qris-traktir.jpg');
+
+/** Ambil URI file lokal QRIS (diunduh dari aset bila perlu). */
+async function getQrisLocalUri(): Promise<string> {
+  const asset = Asset.fromModule(QRIS_IMAGE);
+  await asset.downloadAsync();
+  return asset.localUri ?? asset.uri;
+}
 
 /**
  * Tentang Zeitplan: nama + versi, periksa pembaruan, notifikasi pembaruan,
@@ -17,6 +30,45 @@ export default function AboutScreen({
 }) {
   const { account, setUpdateNotifications } = useZeitplan();
   const { theme } = useTheme();
+  const [traktirOpen, setTraktirOpen] = useState(false);
+  const [traktirBusy, setTraktirBusy] = useState(false);
+
+  const saveQris = async () => {
+    setTraktirBusy(true);
+    try {
+      const perm = await MediaLibrary.requestPermissionsAsync();
+      if (perm.status !== 'granted') {
+        Alert.alert(
+          'Izin galeri dibutuhkan',
+          'Izinkan Zeitplan mengakses galeri supaya QRIS bisa disimpan.',
+        );
+        return;
+      }
+      const uri = await getQrisLocalUri();
+      await MediaLibrary.saveToLibraryAsync(uri);
+      Alert.alert('QRIS tersimpan', 'Gambar QRIS tersimpan di galeri HP kamu.');
+    } catch {
+      Alert.alert('Gagal menyimpan', 'QRIS tidak bisa disimpan. Coba lagi.');
+    } finally {
+      setTraktirBusy(false);
+    }
+  };
+
+  const shareQris = async () => {
+    setTraktirBusy(true);
+    try {
+      if (!(await Sharing.isAvailableAsync())) {
+        Alert.alert('Berbagi tidak tersedia', 'Berbagi tidak tersedia di HP ini.');
+        return;
+      }
+      const uri = await getQrisLocalUri();
+      await Sharing.shareAsync(uri, { dialogTitle: 'Bagikan QRIS Zeitplan' });
+    } catch {
+      Alert.alert('Gagal membagikan', 'QRIS tidak bisa dibagikan. Coba lagi.');
+    } finally {
+      setTraktirBusy(false);
+    }
+  };
 
   const checkUpdate = () => {
     // Jujur: belum ada kanal pembaruan otomatis di v1. Pemeriksaan hanya
@@ -36,17 +88,17 @@ export default function AboutScreen({
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+    <View style={styles.root}>
       <SubPageHeader title="Tentang Zeitplan" onBack={onBack} />
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
-          <OwlImage size={96} />
+          <OwlImage size={56} />
           <Text style={[styles.appName, { color: theme.text }]}>Zeitplan</Text>
           <Text style={[styles.version, { color: theme.muted }]}>Versi 1.0.0 · Lisensi MIT</Text>
           <Text style={[styles.desc, { color: theme.muted }]}>
             Zeitplan (bahasa Jerman: jadwal) — aplikasi produktivitas untuk
             jadwal, tugas, catatan, proyek, dan rencana dalam satu tempat.
-            Gratis, tanpa iklan, tanpa langganan. Maskot: Mister Owl.
+            Gratis, tanpa iklan, tanpa langganan. Logo: Mister Owl.
           </Text>
         </View>
 
@@ -108,13 +160,41 @@ export default function AboutScreen({
 
         <TouchableOpacity
           style={[styles.traktirButton, { backgroundColor: BLUE }]}
-          onPress={() => openLink('https://zeitplan.my.id/#traktir', 'Traktir admin')}>
+          onPress={() => setTraktirOpen(true)}>
           <HandHeart size={18} color="#fff" />
           <Text style={styles.traktirText}>Traktir admin</Text>
         </TouchableOpacity>
         <Text style={[styles.traktirNote, { color: theme.muted }]}>
-          Dukung pengembangan Zeitplan lewat QRIS di halaman Traktir.
+          Dukung pengembangan Zeitplan lewat QRIS.
         </Text>
+
+        {/* Pop-up Traktir: QRIS + merchant + simpan/bagikan */}
+        <CenteredModal visible={traktirOpen} onClose={() => setTraktirOpen(false)}>
+          <Text style={[styles.qrisTitle, { color: theme.text }]}>Dukung Zeitplan</Text>
+          <Image source={QRIS_IMAGE} style={styles.qrisImage} resizeMode="contain" />
+          <Text style={[styles.qrisMerchant, { color: theme.text }]}>ARYADANA</Text>
+          <Text style={[styles.qrisHint, { color: theme.muted }]}>
+            Pindai dengan e-wallet atau m-banking, nominal bebas.
+          </Text>
+          <View style={styles.qrisActions}>
+            <TouchableOpacity
+              style={[styles.qrisButton, { backgroundColor: BLUE }]}
+              onPress={saveQris}
+              disabled={traktirBusy}>
+              <Download size={16} color="#fff" />
+              <Text style={styles.qrisButtonText}>
+                {traktirBusy ? 'Memproses…' : 'Simpan QRIS'}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.qrisButton, { backgroundColor: theme.chipBg }]}
+              onPress={shareQris}
+              disabled={traktirBusy}>
+              <Share2 size={16} color={theme.text} />
+              <Text style={[styles.qrisButtonText, { color: theme.text }]}>Bagikan</Text>
+            </TouchableOpacity>
+          </View>
+        </CenteredModal>
 
         <Card style={styles.card}>
           <TouchableOpacity style={styles.row} onPress={onOpenLicenses}>
@@ -161,4 +241,19 @@ const styles = StyleSheet.create({
   },
   traktirText: { color: '#fff', fontSize: 15, fontFamily: FONT.bold },
   traktirNote: { fontFamily: FONT.regular, fontSize: 12, marginTop: 8, textAlign: 'center' },
+  qrisTitle: { fontSize: 18, fontFamily: FONT.bold, marginBottom: 12, textAlign: 'center' },
+  qrisImage: { alignSelf: 'center', borderRadius: 16, height: 260, width: 260 },
+  qrisMerchant: { fontSize: 16, fontFamily: FONT.bold, marginTop: 12, textAlign: 'center' },
+  qrisHint: { fontFamily: FONT.regular, fontSize: 13, lineHeight: 19, marginTop: 6, textAlign: 'center' },
+  qrisActions: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  qrisButton: {
+    alignItems: 'center',
+    borderRadius: 12,
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+    justifyContent: 'center',
+    paddingVertical: 12,
+  },
+  qrisButtonText: { color: '#fff', fontFamily: FONT.bold, fontSize: 14 },
 });
