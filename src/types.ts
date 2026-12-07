@@ -21,6 +21,31 @@ export const CATEGORY_COLORS: Record<Category, string> = {
   Liburan: '#DB2777',
 };
 
+/**
+ * Varian warna kategori yang LEBIH TERANG, dipakai sebagai warna TEKS
+ * di mode gelap. Warna aslinya (mis. Kerja #2668E8) terlalu gelap di
+ * atas permukaan navy (#1B46C4) sehingga teks kategori tidak terbaca.
+ */
+export const CATEGORY_COLORS_DARK: Record<Category, string> = {
+  Kerja: '#7AA5F8',
+  Freelance: '#B79CFF',
+  Belajar: '#34D399',
+  Pribadi: '#FFD666',
+  Keluarga: '#F87171',
+  Komunitas: '#38BDF8',
+  Olahraga: '#FB923C',
+  Liburan: '#F472B6',
+};
+
+/**
+ * Warna teks di atas tombol kategori yang TERPILIH (latar = warna
+ * kategori). Kuning Pribadi (#FFC531) terlalu terang untuk teks putih,
+ * jadi memakai teks navy; kategori lain tetap teks putih.
+ */
+export function categoryOnColor(category: Category): string {
+  return category === 'Pribadi' ? '#03195b' : '#FFFFFF';
+}
+
 export interface AgendaItem {
   id: string;
   title: string;
@@ -72,6 +97,8 @@ export interface NoteItem {
   body: string;
   topic: string;
   updatedAt: string;
+  /** URI foto-foto yang dilampirkan ke catatan (dari galeri). */
+  photos?: string[];
   /** true bila catatan dikunci dengan pola */
   locked?: boolean;
   /**
