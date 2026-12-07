@@ -118,6 +118,8 @@ interface StoreApi {
   toggleSubtask: (taskId: string, subtaskId: string) => void;
   addSubtask: (taskId: string, label: string) => void;
   addAgenda: (item: Omit<AgendaItem, 'id'>) => void;
+  /** Ubah agenda yang sudah ada (dipakai pop-up edit agenda). */
+  updateAgenda: (id: string, patch: Partial<AgendaItem>) => void;
   deleteAgenda: (id: string) => void;
   addNote: (title: string, body: string, topic: string) => void;
   updateNote: (id: string, patch: Partial<NoteItem>) => void;
@@ -185,8 +187,7 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
       try {
         // Migrasi SATU KALI (ronde perbaikan desain 2026-12-07): tema
         // default berubah dari 'system' menjadi 'dark', supaya tampilan
-        // pertama yang dilihat adalah liquid glass navy glossy seperti
-        // referensi. Tanpa migrasi ini, HP yang sudah menyimpan mode lama
+        // pertama yang dilihat adalah tema gelap biru seperti referensi. Tanpa migrasi ini, HP yang sudah menyimpan mode lama
         // ('system'/'light') tidak akan ikut berubah hanya karena
         // default-nya diganti. Setelah migrasi, pilihan pengguna
         // dihormati penuh — kalau ia memilih Terang/Sistem di Pengaturan,
@@ -409,6 +410,13 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     setState((s) => ({ ...s, agenda: [...s.agenda, { ...item, id: uid() }] }));
   }, []);
 
+  const updateAgenda = useCallback((id: string, patch: Partial<AgendaItem>) => {
+    setState((s) => ({
+      ...s,
+      agenda: s.agenda.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+    }));
+  }, []);
+
   const deleteAgenda = useCallback((id: string) => {
     setState((s) => ({ ...s, agenda: s.agenda.filter((a) => a.id !== id) }));
   }, []);
@@ -504,6 +512,7 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     toggleSubtask,
     addSubtask,
     addAgenda,
+    updateAgenda,
     deleteAgenda,
     addNote,
     updateNote,
@@ -542,6 +551,8 @@ export const CATEGORIES: Category[] = [
   'Pribadi',
   'Keluarga',
   'Komunitas',
+  'Olahraga',
+  'Liburan',
 ];
 
 export const PRIORITIES: Priority[] = ['tinggi', 'sedang', 'rendah'];
