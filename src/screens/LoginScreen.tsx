@@ -100,10 +100,10 @@ export default function LoginScreen({
           <Text style={styles.guestText}>Masuk tanpa akun</Text>
         </TouchableOpacity>
 
-        {busy ? <ActivityIndicator size="large" color={BLUE} style={{ marginTop: 20 }} /> : null}
+        {busy ? <ActivityIndicator size="large" color={theme.accent} style={{ marginTop: 20 }} /> : null}
 
         <View style={[styles.privacyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <ShieldCheck size={20} color={BLUE} />
+          <ShieldCheck size={20} color={theme.accent} />
           <Text style={[styles.privacyText, { color: theme.muted }]}>
             Privasi login: kata sandimu hanya dimasukkan di halaman resmi
             Google, tidak pernah lewat aplikasi ini dan tidak bisa dilihat
