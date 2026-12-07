@@ -8,6 +8,14 @@
       "package": "id.my.zeitplan.app",
       "versionCode": 1
     },
+    "extra": {
+      "eas": {
+        "projectId": "ae478ecc-d535-46a0-b27d-f39ea2783f16"
+      },
+      "googleAndroidClientId": "",
+      "googleIosClientId": "",
+      "googleWebClientId": ""
+    },
     "icon": "./assets/icon.png",
     "ios": {
       "buildNumber": "1.0.0",
@@ -16,6 +24,9 @@
     "name": "Zeitplan",
     "newArchEnabled": true,
     "orientation": "portrait",
+    "plugins": [
+      "expo-font"
+    ],
     "scheme": "zeitplan",
     "slug": "zeitplan",
     "splash": {
@@ -29,11 +40,6 @@
       "bundler": "metro",
       "favicon": "./assets/favicon.png",
       "output": "single"
-    },
-    "extra": {
-      "eas": {
-        "projectId": "ae478ecc-d535-46a0-b27d-f39ea2783f16"
-      }
     }
   }
 }
