@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -119,7 +120,14 @@ export default function TasksScreen() {
   };
 
   const saveEdit = (id: string) => {
-    updateTask(id, { title: editTitle.trim() || undefined, deadline: editDeadline || undefined });
+    // Hanya sertakan field yang benar-benar terisi: menyebar
+    // `{ title: undefined }` akan MENIMPA judul lama menjadi undefined
+    // dan membuat pencarian (`t.title.toLowerCase()`) crash.
+    const patch: Partial<TaskItem> = {};
+    const cleanTitle = editTitle.trim();
+    if (cleanTitle) patch.title = cleanTitle;
+    if (editDeadline) patch.deadline = editDeadline;
+    updateTask(id, patch);
     setEditingId(null);
   };
 
@@ -203,13 +211,10 @@ export default function TasksScreen() {
                         value={editTitle}
                         onChangeText={setEditTitle}
                       />
-                      <TextInput
-                        style={[styles.input, inputStyle]}
-                        value={editDeadline}
-                        onChangeText={setEditDeadline}
-                        placeholder="Deadline YYYY-MM-DD"
-                        placeholderTextColor={theme.muted}
-                      />
+                      {/* Deadline diedit lewat pemilih tanggal (bukan
+                          ketik manual YYYY-MM-DD yang rawan salah format
+                          dan merusak urutan deadline). */}
+                      <DateField label="Deadline" value={editDeadline} onChange={setEditDeadline} />
                       <PrimaryButton label="Simpan perubahan" onPress={() => saveEdit(t.id)} />
                     </>
                   ) : (
@@ -291,7 +296,20 @@ export default function TasksScreen() {
 
               <TouchableOpacity
                 style={styles.deleteButton}
-                onPress={() => deleteTask(t.id)}>
+                onPress={() =>
+                  Alert.alert(
+                    'Hapus tugas ini?',
+                    `"${t.title}" akan dihapus permanen.`,
+                    [
+                      { text: 'Batal', style: 'cancel' },
+                      {
+                        text: 'Ya, hapus',
+                        style: 'destructive',
+                        onPress: () => deleteTask(t.id),
+                      },
+                    ],
+                  )
+                }>
                 <Trash2 size={14} color={theme.danger} />
                 <Text style={[styles.deleteText, { color: theme.danger }]}>Hapus tugas</Text>
               </TouchableOpacity>
