@@ -19,7 +19,7 @@ import {
   CategoryChip,
   CheckBox,
   EmptyState,
-  ModalSheet,
+  CenteredModal,
   PrimaryButton,
   PriorityBadge,
   SectionTitle,
@@ -302,7 +302,7 @@ export default function TasksScreen() {
       <View style={{ height: 24 }} />
 
       {/* Pop-up tambah tugas */}
-      <ModalSheet visible={addOpen} onClose={() => setAddOpen(false)}>
+      <CenteredModal visible={addOpen} onClose={() => setAddOpen(false)}>
         <Text style={[styles.modalTitle, { color: theme.text }]}>Tambah tugas</Text>
         <TextInput
           style={[styles.input, inputStyle]}
@@ -381,7 +381,7 @@ export default function TasksScreen() {
           ))}
         </View>
         <PrimaryButton label="Simpan tugas" onPress={submitTask} />
-      </ModalSheet>
+      </CenteredModal>
     </ScrollView>
   );
 }
