@@ -57,6 +57,19 @@ const TAB_BAR_PADDING_X = 6;
 const TAB_BAR_HEIGHT = 76;
 /** Gelembung tab aktif: pill horizontal mengikuti konten (ikon + label). */
 const PILL_HEIGHT = 48;
+/** Lebar dasar pill (tetap) — pill menyesuaikan lebar konten lewat
+ *  `scaleX`, BUKAN lewat animasi `width`. Alasannya: `width` bukan
+ *  properti transform/opacity sehingga tidak bisa dianimasikan dengan
+ *  native driver; meng-animasikan `width` (JS driver) bersamaan dengan
+ *  `translateX` (native driver) pada node yang sama membuat React
+ *  Native melempar "Attempting to run JS driven animation on animated
+ *  node that has been moved to native" dan aplikasi crash saat render
+ *  (kejadian 2026-12-07 21:39 WITA). Dengan `scaleX`, SEMUA animasi
+ *  pill memakai native driver dan tidak ada lagi animasi JS di node ini.
+ *  Pill di-layout dengan lebar tetap PILL_BASE_WIDTH dan posisi kiri 0;
+ *  `translateX` dihitung supaya tepi kiri visual pill tepat di
+ *  targetLeft setelah scaling di sekitar titik tengah pill. */
+const PILL_BASE_WIDTH = 100;
 /** Perkiraan lebar pill (ikon 22 + gap 6 + label + padding 28) sebelum
  *  lebar konten terukur lewat onLayout — supaya pill langsung tampil
  *  dan tidak sempat berukuran 0 saat pertama render. */
@@ -89,7 +102,7 @@ function Shell() {
   // Lebar konten (ikon + label) tab aktif, diukur lewat onLayout.
   const [measuredWidths, setMeasuredWidths] = useState<Partial<Record<TabKey, number>>>({});
   const pillLeft = useRef(new Animated.Value(0)).current;
-  const pillWidth = useRef(new Animated.Value(PILL_WIDTH_ESTIMATE.today)).current;
+  const pillScaleX = useRef(new Animated.Value(PILL_WIDTH_ESTIMATE.today / PILL_BASE_WIDTH)).current;
   const dragX = useRef(new Animated.Value(0)).current;
   const pillScale = useRef(new Animated.Value(1)).current;
   // Ref untuk PanResponder (dibuat sekali) supaya callback-nya selalu
@@ -102,6 +115,9 @@ function Shell() {
   // lalu dianimasikan keduanya dengan spring saat pindah tab. Pill
   // dijepit (clamp) di dalam bar supaya tidak terpotong tepi bar pada
   // tab pertama/terakhir — label tetap tertutup penuh oleh pill.
+  // Lebar pill diwujudkan lewat scaleX (native driver), bukan animasi
+  // width (JS driver) — mencampur keduanya pada node yang sama membuat
+  // aplikasi crash (lihat komentar PILL_BASE_WIDTH di atas).
   useEffect(() => {
     tabWidthRef.current = tabWidth;
     if (tabWidth <= 0 || barWidth <= 0) return;
@@ -116,23 +132,26 @@ function Shell() {
         barWidth - TAB_BAR_PADDING_X - targetWidth,
       ),
     );
+    const targetScaleX = targetWidth / PILL_BASE_WIDTH;
+    // scaleX bekerja di sekitar titik tengah pill (lebar dasar 100):
+    // tepi kiri visual = tx + 50 - 50*scaleX, jadi tx berikut membuat
+    // tepi kiri visual tepat di targetLeft.
+    const targetTx = targetLeft - (PILL_BASE_WIDTH / 2) * (1 - targetScaleX);
     Animated.parallel([
       Animated.spring(pillLeft, {
-        toValue: targetLeft,
+        toValue: targetTx,
         friction: 9,
         tension: 110,
         useNativeDriver: true,
       }),
-      // Lebar BUKAN properti transform/opacity, jadi TIDAK bisa pakai
-      // native driver — harus JS driver, kalau tidak animasinya error.
-      Animated.spring(pillWidth, {
-        toValue: targetWidth,
+      Animated.spring(pillScaleX, {
+        toValue: targetScaleX,
         friction: 9,
         tension: 110,
-        useNativeDriver: false,
+        useNativeDriver: true,
       }),
     ]).start();
-  }, [activeIndex, tabWidth, barWidth, tab, measuredWidths, pillLeft, pillWidth]);
+  }, [activeIndex, tabWidth, barWidth, tab, measuredWidths, pillLeft, pillScaleX]);
 
   const pressPill = (to: number) => {
     Animated.sequence([
@@ -336,16 +355,18 @@ function Shell() {
           ]}
           onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}>
           {/* Gelembung kaca tab aktif — pill horizontal mengikuti konten,
-              berpindah + berubah lebar dengan animasi spring */}
+              berpindah + berubah lebar (lewat scaleX, native driver)
+              dengan animasi spring */}
           {tabWidth > 0 ? (
             <Animated.View
               style={[
                 styles.tabPill,
                 {
                   height: PILL_HEIGHT,
-                  width: pillWidth,
+                  width: PILL_BASE_WIDTH,
                   transform: [
                     { translateX: Animated.add(pillLeft, dragX) },
+                    { scaleX: pillScaleX },
                     { scale: pillScale },
                   ],
                 },
