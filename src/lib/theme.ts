@@ -38,6 +38,18 @@ export interface ThemeColors {
 export const BLUE = '#2668E8';
 export const YELLOW = '#FFC531';
 
+/**
+ * Keluarga font Plus Jakarta Sans (OFL-1.1, dimuat lewat expo-font).
+ * Nama family harus sama persis dengan nama ekspor dari
+ * @expo-google-fonts/plus-jakarta-sans.
+ */
+export const FONT = {
+  regular: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semiBold: 'PlusJakartaSans_600SemiBold',
+  bold: 'PlusJakartaSans_700Bold',
+} as const;
+
 export const LIGHT_THEME: ThemeColors = {
   bg: '#F4F7FE',
   card: '#FFFFFF',
