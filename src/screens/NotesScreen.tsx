@@ -21,6 +21,7 @@ import {
   CenteredModal,
   PrimaryButton,
   SectionTitle,
+  TAB_BAR_CLEARANCE,
 } from '../components/ui';
 import PatternLock from '../components/PatternLock';
 
@@ -249,7 +250,9 @@ export default function NotesScreen({
           )}
         </>
       )}
-      <View style={{ height: 24 }} />
+      {/* Jarak bawah supaya kartu paling bawah bisa di-scroll sampai
+          kelihatan penuh di atas navbar yang mengambang. */}
+      <View style={{ height: TAB_BAR_CLEARANCE }} />
 
       {/* Pola kunci */}
       <CenteredModal visible={patternFor !== null} onClose={() => setPatternFor(null)}>
