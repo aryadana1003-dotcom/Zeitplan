@@ -370,13 +370,42 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
       if (!task) return s;
       const done = !task.done;
       const today = todayKey();
-      const completedDates = done
-        ? Array.from(new Set([...s.completedDates, today]))
-        : s.completedDates;
+      let completedDates = s.completedDates;
+      let completedAt = task.completedAt;
+      if (done) {
+        // Dicentang selesai: catat tanggal penyelesaian dan tambahkan
+        // hari ini ke riwayat streak.
+        completedAt = today;
+        completedDates = Array.from(new Set([...s.completedDates, today]));
+      } else {
+        // Centang dibatalkan: hapus hari itu dari riwayat streak HANYA
+        // bila tugas ini sendiri yang mencatatnya (completedAt terisi)
+        // DAN tidak ada tugas lain yang selesai di hari yang sama.
+        // Aturan aman untuk tugas LAMA (selesai sebelum field
+        // completedAt ada, jadi completedAt-nya kosong): hari TIDAK
+        // pernah dihapus — bila ragu, pertahankan hari di riwayat
+        // daripada mengurangi streak secara salah. Satu-satunya
+        // celah yang tersisa: tugas lama yang dicentang pada hari
+        // yang SAMA dengan hari yang sedang dihapus (hanya mungkin
+        // di hari pemasangan update ini); ke depannya setiap
+        // penyelesaian tercatat, jadi celah itu tertutup sendiri.
+        completedAt = undefined;
+        const day = task.completedAt;
+        if (day) {
+          const stillDoneThatDay = s.tasks.some(
+            (t) => t.id !== id && t.done && t.completedAt === day,
+          );
+          if (!stillDoneThatDay) {
+            completedDates = s.completedDates.filter((d) => d !== day);
+          }
+        }
+      }
       return {
         ...s,
         completedDates,
-        tasks: s.tasks.map((t) => (t.id === id ? { ...t, done } : t)),
+        tasks: s.tasks.map((t) =>
+          t.id === id ? { ...t, done, completedAt } : t,
+        ),
       };
     });
   }, []);
@@ -402,7 +431,27 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const deleteTask = useCallback((id: string) => {
-    setState((s) => ({ ...s, tasks: s.tasks.filter((t) => t.id !== id) }));
+    setState((s) => {
+      const task = s.tasks.find((t) => t.id === id);
+      if (!task) return s;
+      const remaining = s.tasks.filter((t) => t.id !== id);
+      let completedDates = s.completedDates;
+      // Tugas selesai yang dihapus: hapus harinya dari riwayat streak
+      // bila tidak ada lagi tugas selesai di hari itu — aturan yang
+      // sama seperti batal centang di toggleTask (tugas lama tanpa
+      // completedAt tidak pernah menghapus hari).
+      if (task.done && task.completedAt) {
+        const stillDoneThatDay = remaining.some(
+          (t) => t.done && t.completedAt === task.completedAt,
+        );
+        if (!stillDoneThatDay) {
+          completedDates = s.completedDates.filter(
+            (d) => d !== task.completedAt,
+          );
+        }
+      }
+      return { ...s, tasks: remaining, completedDates };
+    });
   }, []);
 
   const toggleSubtask = useCallback((taskId: string, subtaskId: string) => {
