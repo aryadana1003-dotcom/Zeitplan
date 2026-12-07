@@ -1,10 +1,14 @@
 import React from 'react';
 import {
+  Image,
+  Modal,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { ChevronLeft } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check } from 'lucide-react-native';
 import { CATEGORY_COLORS } from '../types';
 import type { Category, Priority } from '../types';
@@ -18,6 +22,12 @@ export const MUTED = '#64748B';
 export const CARD = '#FFFFFF';
 export const BORDER = '#E2E8F0';
 
+/**
+ * Gambar Mister Owl asli (assets/adaptive-icon.png, PNG transparan) —
+ * menggantikan emoji burung hantu yang dipakai di v1.
+ */
+export const OWL_IMAGE = require('../../assets/adaptive-icon.png');
+
 export function OwlAvatar({ size = 44 }: { size?: number }) {
   return (
     <View
@@ -25,8 +35,108 @@ export function OwlAvatar({ size = 44 }: { size?: number }) {
         styles.owl,
         { width: size, height: size, borderRadius: size / 2 },
       ]}>
-      <Text style={{ fontSize: size * 0.55 }}>🦉</Text>
+      <Image
+        source={OWL_IMAGE}
+        style={{ width: size * 0.86, height: size * 0.86 }}
+        resizeMode="contain"
+      />
     </View>
+  );
+}
+
+/** Gambar Mister Owl tanpa bingkai lingkaran (untuk layar login dsb.). */
+export function OwlImage({ size = 96 }: { size?: number }) {
+  return (
+    <Image
+      source={OWL_IMAGE}
+      style={{ width: size, height: size }}
+      resizeMode="contain"
+    />
+  );
+}
+
+/**
+ * Foto profil: tampilkan foto user (URI lokal dari galeri / foto Google)
+ * bila ada, kalau tidak tampilkan Mister Owl.
+ */
+export function ProfilePhoto({
+  photoUri,
+  size = 72,
+}: {
+  photoUri: string | null | undefined;
+  size?: number;
+}) {
+  if (photoUri) {
+    return (
+      <Image
+        source={{ uri: photoUri }}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          borderColor: YELLOW,
+          borderWidth: 2,
+        }}
+      />
+    );
+  }
+  return <OwlAvatar size={size} />;
+}
+
+/** Header halaman sendiri: tombol kembali + judul, dengan safe area atas. */
+export function SubPageHeader({
+  title,
+  onBack,
+}: {
+  title: string;
+  onBack: () => void;
+}) {
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.subHeader, { paddingTop: insets.top + 8 }]}>
+      <TouchableOpacity
+        style={[styles.backButton, { backgroundColor: theme.card, borderColor: theme.border }]}
+        onPress={onBack}
+        accessibilityLabel="Kembali">
+        <ChevronLeft size={22} color={theme.text} />
+      </TouchableOpacity>
+      <Text style={[styles.subHeaderTitle, { color: theme.text }]}>{title}</Text>
+      <View style={{ width: 40 }} />
+    </View>
+  );
+}
+
+/** Pop-up bawah (bottom sheet) yang dipakai form tambah agenda/tugas dsb. */
+export function ModalSheet({
+  visible,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View style={styles.sheetOverlay}>
+        <TouchableOpacity style={styles.sheetDismiss} onPress={onClose} activeOpacity={1} />
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.border,
+              paddingBottom: insets.bottom + 20,
+            },
+          ]}>
+          <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
+          {children}
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -44,14 +154,25 @@ export function Card({ children, style }: { children: React.ReactNode; style?: o
   );
 }
 
-export function SectionTitle({ title, subtitle }: { title: string; subtitle?: string }) {
+export function SectionTitle({
+  title,
+  subtitle,
+  action,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: React.ReactNode;
+}) {
   const { theme } = useTheme();
   return (
     <View style={styles.sectionTitle}>
-      <Text style={[styles.sectionTitleText, { color: theme.text }]}>{title}</Text>
-      {subtitle ? (
-        <Text style={[styles.sectionSubtitle, { color: theme.muted }]}>{subtitle}</Text>
-      ) : null}
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.sectionTitleText, { color: theme.text }]}>{title}</Text>
+        {subtitle ? (
+          <Text style={[styles.sectionSubtitle, { color: theme.muted }]}>{subtitle}</Text>
+        ) : null}
+      </View>
+      {action}
     </View>
   );
 }
@@ -167,13 +288,48 @@ const styles = StyleSheet.create({
     borderColor: YELLOW,
     borderWidth: 2,
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  subHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingBottom: 8,
+    paddingHorizontal: 16,
+  },
+  backButton: {
+    alignItems: 'center',
+    borderRadius: 999,
+    borderWidth: 1,
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
+  },
+  subHeaderTitle: { fontFamily: FONT.bold, fontSize: 18 },
+  sheetOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,30,61,0.45)' },
+  sheetDismiss: { flex: 1 },
+  sheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    maxHeight: '88%',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    borderRadius: 3,
+    height: 5,
+    marginBottom: 12,
+    width: 44,
   },
   card: {
     borderRadius: 16,
     borderWidth: 1,
     padding: 16,
   },
-  sectionTitle: { marginBottom: 10, marginTop: 20 },
+  sectionTitle: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 10, marginTop: 20 },
   sectionTitleText: { fontSize: 18, fontFamily: FONT.bold },
   sectionSubtitle: { fontFamily: FONT.regular, fontSize: 13, marginTop: 2 },
   chip: {
