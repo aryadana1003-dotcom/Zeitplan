@@ -5,11 +5,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Check } from 'lucide-react-native';
 import { CATEGORY_COLORS } from '../types';
 import type { Category, Priority } from '../types';
+import { BLUE, YELLOW } from '../lib/theme';
+import { useTheme } from '../lib/store';
 
-export const BLUE = '#2668E8';
-export const YELLOW = '#FFC531';
+export { BLUE, YELLOW };
 export const NAVY = '#0F1E3D';
 export const BG = '#F4F7FE';
 export const MUTED = '#64748B';
@@ -29,14 +31,27 @@ export function OwlAvatar({ size = 44 }: { size?: number }) {
 }
 
 export function Card({ children, style }: { children: React.ReactNode; style?: object }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+  const { theme } = useTheme();
+  return (
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: theme.card, borderColor: theme.border },
+        style,
+      ]}>
+      {children}
+    </View>
+  );
 }
 
 export function SectionTitle({ title, subtitle }: { title: string; subtitle?: string }) {
+  const { theme } = useTheme();
   return (
     <View style={styles.sectionTitle}>
-      <Text style={styles.sectionTitleText}>{title}</Text>
-      {subtitle ? <Text style={styles.sectionSubtitle}>{subtitle}</Text> : null}
+      <Text style={[styles.sectionTitleText, { color: theme.text }]}>{title}</Text>
+      {subtitle ? (
+        <Text style={[styles.sectionSubtitle, { color: theme.muted }]}>{subtitle}</Text>
+      ) : null}
     </View>
   );
 }
@@ -70,27 +85,77 @@ export function PrimaryButton({
   label,
   onPress,
   disabled,
+  icon,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  icon?: React.ReactNode;
 }) {
   return (
     <TouchableOpacity
       style={[styles.button, disabled ? styles.buttonDisabled : undefined]}
       onPress={onPress}
       disabled={disabled}>
-      <Text style={styles.buttonText}>{label}</Text>
+      <View style={styles.buttonInner}>
+        {icon}
+        <Text style={styles.buttonText}>{label}</Text>
+      </View>
     </TouchableOpacity>
   );
 }
 
-export function EmptyState({ emoji, title, subtitle }: { emoji: string; title: string; subtitle: string }) {
+/** Kotak centang vektor (menggantikan emoji centang/kotak kosong). */
+export function CheckBox({
+  checked,
+  onPress,
+  size = 24,
+}: {
+  checked: boolean;
+  onPress: () => void;
+  size?: number;
+}) {
+  const { theme } = useTheme();
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      hitSlop={6}
+      style={[
+        styles.checkbox,
+        {
+          width: size,
+          height: size,
+          borderRadius: 7,
+          borderColor: checked ? BLUE : theme.border,
+          backgroundColor: checked ? BLUE : 'transparent',
+        },
+      ]}>
+      {checked ? <Check size={size - 8} color="#fff" strokeWidth={3} /> : null}
+    </TouchableOpacity>
+  );
+}
+
+export function EmptyState({
+  emoji,
+  icon,
+  title,
+  subtitle,
+}: {
+  emoji?: string;
+  icon?: React.ReactNode;
+  title: string;
+  subtitle: string;
+}) {
+  const { theme } = useTheme();
   return (
     <View style={styles.empty}>
-      <Text style={styles.emptyEmoji}>{emoji}</Text>
-      <Text style={styles.emptyTitle}>{title}</Text>
-      <Text style={styles.emptySubtitle}>{subtitle}</Text>
+      {icon ? (
+        <View style={styles.emptyIcon}>{icon}</View>
+      ) : (
+        <Text style={styles.emptyEmoji}>{emoji ?? ''}</Text>
+      )}
+      <Text style={[styles.emptyTitle, { color: theme.text }]}>{title}</Text>
+      <Text style={[styles.emptySubtitle, { color: theme.muted }]}>{subtitle}</Text>
     </View>
   );
 }
@@ -104,15 +169,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   card: {
-    backgroundColor: CARD,
-    borderColor: BORDER,
     borderRadius: 16,
     borderWidth: 1,
     padding: 16,
   },
   sectionTitle: { marginBottom: 10, marginTop: 20 },
-  sectionTitleText: { color: NAVY, fontSize: 18, fontWeight: '800' },
-  sectionSubtitle: { color: MUTED, fontSize: 13, marginTop: 2 },
+  sectionTitleText: { fontSize: 18, fontWeight: '800' },
+  sectionSubtitle: { fontSize: 13, marginTop: 2 },
   chip: {
     alignItems: 'center',
     borderRadius: 999,
@@ -131,9 +194,17 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
   },
   buttonDisabled: { opacity: 0.5 },
+  buttonInner: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   buttonText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  checkbox: {
+    alignItems: 'center',
+    borderWidth: 2,
+    justifyContent: 'center',
+    marginRight: 10,
+  },
   empty: { alignItems: 'center', paddingVertical: 32 },
+  emptyIcon: { alignItems: 'center', justifyContent: 'center' },
   emptyEmoji: { fontSize: 40 },
-  emptyTitle: { color: NAVY, fontSize: 16, fontWeight: '700', marginTop: 8 },
-  emptySubtitle: { color: MUTED, fontSize: 13, marginTop: 4, textAlign: 'center' },
+  emptyTitle: { fontSize: 16, fontWeight: '700', marginTop: 8 },
+  emptySubtitle: { fontSize: 13, marginTop: 4, textAlign: 'center' },
 });
