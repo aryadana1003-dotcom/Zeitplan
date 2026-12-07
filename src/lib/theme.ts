@@ -1,12 +1,36 @@
-/** Sistem tema Zeitplan: Terang / Gelap / Sistem (mengikuti HP). */
+/**
+ * Sistem tema Zeitplan: Terang / Gelap / Sistem (mengikuti HP).
+ *
+ * Sejak revisi desain 2026-12-07, tema Zeitplan adalah LIQUID GLASS
+ * glossy dengan gradasi biru ala Auvalys:
+ *   #03195b (navy pekat) → #0b2cb1 → #1951fc → #3781fc → #cbe9fd
+ * Tema Terang = kaca terang (frosted putih/biru muda), tema Gelap = kaca
+ * navy gelap glossy. Kartu memakai latar semi-transparan (`card`/`glass`)
+ * dengan border terang (`glassBorder`) supaya terasa seperti kaca di atas
+ * gradasi latar. Latar utama layar dirender dengan LinearGradient
+ * (`gradient`) — lihat komponen `GlassBackground` di components/ui.tsx.
+ */
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
+/** Gradasi biru Zeitplan (dari contoh desain arya). */
+export const GRADIENT_BLUE = ['#03195b', '#0b2cb1', '#1951fc', '#3781fc'] as const;
+/** Aksen terang gradasi. */
+export const GRADIENT_LIGHT = '#cbe9fd';
+
 export interface ThemeColors {
-  /** Latar utama layar */
+  /** Latar utama layar (warna fallback solid; gradasi ada di `gradient`) */
   bg: string;
-  /** Latar kartu */
+  /** Warna gradasi latar layar, dari atas ke bawah */
+  gradient: string[];
+  /** Latar kartu kaca (semi-transparan) */
   card: string;
+  /** Latar kaca — sama dengan card, untuk komponen kaca */
+  glass: string;
+  /** Border terang untuk kartu kaca */
+  glassBorder: string;
+  /** Latar kaca yang lebih pekat (untuk pop-up) */
+  glassStrong: string;
   /** Warna teks utama */
   text: string;
   /** Warna teks sekunder/redup */
@@ -19,7 +43,7 @@ export interface ThemeColors {
   chipBg: string;
   /** Latar track progress bar */
   track: string;
-  /** Latar bottom tab bar */
+  /** Latar bottom tab bar (dipakai sebagai fallback; tab bar memakai BlurView) */
   tabBar: string;
   /** Warna ikon tab tidak aktif */
   inactive: string;
@@ -35,7 +59,12 @@ export interface ThemeColors {
   success: string;
 }
 
-export const BLUE = '#2668E8';
+/** Biru utama Zeitplan (dari palet gradasi). */
+export const BLUE = '#1951fc';
+export const BLUE_DARK = '#0b2cb1';
+export const BLUE_DEEP = '#03195b';
+export const BLUE_LIGHT = '#3781fc';
+export const BLUE_PALE = '#cbe9fd';
 export const YELLOW = '#FFC531';
 
 /**
@@ -51,37 +80,45 @@ export const FONT = {
 } as const;
 
 export const LIGHT_THEME: ThemeColors = {
-  bg: '#F4F7FE',
-  card: '#FFFFFF',
-  text: '#0F1E3D',
-  muted: '#64748B',
-  border: '#E2E8F0',
-  inputBg: '#F8FAFC',
-  chipBg: '#F1F5F9',
-  track: '#E2E8F0',
-  tabBar: '#FFFFFF',
-  inactive: '#94A3B8',
-  shadow: '#0F1E3D',
+  bg: '#EAF3FE',
+  gradient: ['#cbe9fd', '#DCEBFE', '#EAF3FE', '#F4F7FE'],
+  card: 'rgba(255,255,255,0.66)',
+  glass: 'rgba(255,255,255,0.66)',
+  glassBorder: 'rgba(255,255,255,0.9)',
+  glassStrong: 'rgba(255,255,255,0.92)',
+  text: '#03195b',
+  muted: '#4B5E80',
+  border: '#C7D6F2',
+  inputBg: 'rgba(255,255,255,0.8)',
+  chipBg: 'rgba(255,255,255,0.6)',
+  track: 'rgba(11,44,177,0.12)',
+  tabBar: 'rgba(255,255,255,0.7)',
+  inactive: '#7C8DB0',
+  shadow: '#03195b',
   onBlue: '#FFFFFF',
-  blueSoft: '#DBEAFE',
-  danger: '#EF4444',
-  success: '#22C55E',
+  blueSoft: '#cbe9fd',
+  danger: '#DC2626',
+  success: '#16A34A',
 };
 
 export const DARK_THEME: ThemeColors = {
-  bg: '#0F1E3D',
-  card: '#16294D',
+  bg: '#03195b',
+  gradient: ['#03195b', '#07246B', '#0b2cb1', '#123FA8'],
+  card: 'rgba(25,81,252,0.20)',
+  glass: 'rgba(25,81,252,0.20)',
+  glassBorder: 'rgba(203,233,253,0.28)',
+  glassStrong: 'rgba(11,44,177,0.72)',
   text: '#FFFFFF',
-  muted: '#94A3B8',
-  border: '#24365E',
-  inputBg: '#1B3055',
-  chipBg: '#1B3055',
-  track: '#24365E',
-  tabBar: '#16294D',
+  muted: '#A9BEE8',
+  border: 'rgba(203,233,253,0.16)',
+  inputBg: 'rgba(3,25,91,0.55)',
+  chipBg: 'rgba(25,81,252,0.28)',
+  track: 'rgba(203,233,253,0.18)',
+  tabBar: 'rgba(3,25,91,0.72)',
   inactive: '#7C8DB0',
   shadow: '#000000',
   onBlue: '#FFFFFF',
-  blueSoft: '#1E3A6E',
+  blueSoft: 'rgba(55,129,252,0.38)',
   danger: '#F87171',
   success: '#4ADE80',
 };
