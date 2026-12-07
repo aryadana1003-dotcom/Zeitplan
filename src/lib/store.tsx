@@ -6,9 +6,12 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import { Appearance } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { buildSampleState } from '../data/sampleData';
 import { addDaysKey, todayKey } from './dates';
+import { resolveTheme } from './theme';
+import type { ThemeColors, ThemeMode } from './theme';
 import type {
   AgendaItem,
   Category,
@@ -19,6 +22,7 @@ import type {
 } from '../types';
 
 const STORAGE_KEY = '@zeitplan/v1';
+const THEME_KEY = '@zeitplan/theme-mode';
 
 export function uid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -42,6 +46,11 @@ interface StoreApi {
   state: ZeitplanState;
   loaded: boolean;
   streak: number;
+  /** Warna tema yang sedang aktif (sudah mengikuti pilihan Terang/Gelap/Sistem). */
+  theme: ThemeColors;
+  isDark: boolean;
+  themeMode: ThemeMode;
+  setThemeMode: (mode: ThemeMode) => void;
   toggleTask: (id: string) => void;
   addTask: (task: Omit<TaskItem, 'id' | 'createdAt' | 'done'>) => void;
   updateTask: (id: string, patch: Partial<TaskItem>) => void;
@@ -68,9 +77,18 @@ const EMPTY_STATE: ZeitplanState = {
   seededAt: null,
 };
 
+function parseThemeMode(raw: string | null): ThemeMode {
+  if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
+  return 'system';
+}
+
 export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<ZeitplanState>(EMPTY_STATE);
   const [loaded, setLoaded] = useState(false);
+  const [themeMode, setThemeModeState] = useState<ThemeMode>('system');
+  const [systemScheme, setSystemScheme] = useState<'light' | 'dark' | null>(
+    Appearance.getColorScheme(),
+  );
 
   useEffect(() => {
     (async () => {
@@ -89,12 +107,38 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
         setLoaded(true);
       }
     })();
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(THEME_KEY);
+        setThemeModeState(parseThemeMode(raw));
+      } catch {
+        // biarkan default 'system'
+      }
+    })();
+  }, []);
+
+  // Ikuti perubahan tema sistem HP saat mode = 'system'.
+  useEffect(() => {
+    const sub = Appearance.addChangeListener(({ colorScheme }) => {
+      setSystemScheme(colorScheme);
+    });
+    return () => sub.remove();
   }, []);
 
   useEffect(() => {
     if (!loaded) return;
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined);
   }, [state, loaded]);
+
+  const setThemeMode = useCallback((mode: ThemeMode) => {
+    setThemeModeState(mode);
+    AsyncStorage.setItem(THEME_KEY, mode).catch(() => undefined);
+  }, []);
+
+  const { colors: theme, isDark } = useMemo(
+    () => resolveTheme(themeMode, systemScheme),
+    [themeMode, systemScheme],
+  );
 
   const toggleTask = useCallback((id: string) => {
     setState((s) => {
@@ -218,6 +262,10 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     state,
     loaded,
     streak,
+    theme,
+    isDark,
+    themeMode,
+    setThemeMode,
     toggleTask,
     addTask,
     updateTask,
@@ -240,6 +288,17 @@ export function useZeitplan(): StoreApi {
   const ctx = useContext(StoreContext);
   if (!ctx) throw new Error('useZeitplan harus dipakai di dalam <ZeitplanProvider>');
   return ctx;
+}
+
+/** Pintasan untuk memakai tema dari komponen mana pun di dalam provider. */
+export function useTheme(): {
+  theme: ThemeColors;
+  isDark: boolean;
+  themeMode: ThemeMode;
+  setThemeMode: (mode: ThemeMode) => void;
+} {
+  const { theme, isDark, themeMode, setThemeMode } = useZeitplan();
+  return { theme, isDark, themeMode, setThemeMode };
 }
 
 export const CATEGORIES: Category[] = [
