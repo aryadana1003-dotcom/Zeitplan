@@ -9,6 +9,15 @@
  * dengan border terang (`glassBorder`) supaya terasa seperti kaca di atas
  * gradasi latar. Latar utama layar dirender dengan LinearGradient
  * (`gradient`) — lihat komponen `GlassBackground` di components/ui.tsx.
+ *
+ * Catatan ronde perbaikan 2026-12-07: tema terang lama terlihat flat dan
+ * pudar — kartu putih 0.66 di atas gradasi nyaris putih terbaca sebagai
+ * kotak putih bersarang di dalam kartu, bukan kaca. Karena itu tema
+ * terang kini memakai gradasi biru muda yang lebih berani, kartu hampir
+ * pekat (0.92) dengan border biru yang JELAS terlihat, supaya kartu
+ * terbaca sebagai satu lempeng kaca yang utuh. Tema default aplikasi
+ * adalah GELAP (lihat store.tsx), supaya tampilan pertama adalah liquid
+ * glass navy glossy seperti referensi.
  */
 
 export type ThemeMode = 'light' | 'dark' | 'system';
@@ -80,23 +89,23 @@ export const FONT = {
 } as const;
 
 export const LIGHT_THEME: ThemeColors = {
-  bg: '#EAF3FE',
-  gradient: ['#cbe9fd', '#DCEBFE', '#EAF3FE', '#F4F7FE'],
-  card: 'rgba(255,255,255,0.66)',
-  glass: 'rgba(255,255,255,0.66)',
-  glassBorder: 'rgba(255,255,255,0.9)',
-  glassStrong: 'rgba(255,255,255,0.92)',
+  bg: '#DCEBFE',
+  gradient: ['#7fb5f2', '#a5d0f8', '#cbe9fd', '#e2f0fd'],
+  card: 'rgba(255,255,255,0.92)',
+  glass: 'rgba(255,255,255,0.92)',
+  glassBorder: 'rgba(11,44,177,0.30)',
+  glassStrong: 'rgba(255,255,255,0.97)',
   text: '#03195b',
   muted: '#4B5E80',
-  border: '#C7D6F2',
-  inputBg: 'rgba(255,255,255,0.8)',
-  chipBg: 'rgba(255,255,255,0.6)',
+  border: '#9DB9E8',
+  inputBg: 'rgba(255,255,255,0.95)',
+  chipBg: 'rgba(255,255,255,0.85)',
   track: 'rgba(11,44,177,0.12)',
-  tabBar: 'rgba(255,255,255,0.7)',
-  inactive: '#7C8DB0',
+  tabBar: 'rgba(255,255,255,0.88)',
+  inactive: '#5F7099',
   shadow: '#03195b',
   onBlue: '#FFFFFF',
-  blueSoft: '#cbe9fd',
+  blueSoft: '#b3d9f8',
   danger: '#DC2626',
   success: '#16A34A',
 };
@@ -106,7 +115,7 @@ export const DARK_THEME: ThemeColors = {
   gradient: ['#03195b', '#07246B', '#0b2cb1', '#123FA8'],
   card: 'rgba(25,81,252,0.20)',
   glass: 'rgba(25,81,252,0.20)',
-  glassBorder: 'rgba(203,233,253,0.28)',
+  glassBorder: 'rgba(203,233,253,0.35)',
   glassStrong: 'rgba(11,44,177,0.72)',
   text: '#FFFFFF',
   muted: '#A9BEE8',
