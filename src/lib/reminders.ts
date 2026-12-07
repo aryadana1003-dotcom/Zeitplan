@@ -48,12 +48,18 @@ export function remindersForTask(task: TaskItem): Reminder[] {
   return out;
 }
 
-/** Semua pengingat tugas yang belum selesai, diurutkan berdasarkan waktu */
+/** Semua pengingat tugas yang belum selesai, diurutkan berdasarkan waktu.
+ *  Pengingat yang waktunya sudah lewat (mis. tugas deadline hari ini:
+ *  H-1 kemarin 19:00) TIDAK ditampilkan lagi (bug 2026-12-08: sebelumnya
+ *  semua pengingat tampil walau sudah lewat, jadi daftarnya menyesatkan). */
 export function allReminders(tasks: TaskItem[]): Reminder[] {
   const today = todayKey();
+  const now = new Date();
+  const nowKey = `${today} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   return tasks
     .filter((t) => !t.done && t.deadline >= today)
     .flatMap(remindersForTask)
+    .filter((r) => r.whenKey >= nowKey)
     .sort((a, b) => (a.whenKey < b.whenKey ? -1 : 1));
 }
 
