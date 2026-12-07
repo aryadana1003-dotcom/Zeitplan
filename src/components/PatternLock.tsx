@@ -48,6 +48,10 @@ export default function PatternLock({
         return;
       }
       onComplete(dots);
+      // Bersihkan titik supaya user bisa langsung mencoba lagi bila
+      // polanya salah (sebelumnya titik tetap terpilih dan user harus
+      // menekan "Ulang" dulu — bug kecil 2026-12-08).
+      setDots([]);
       return;
     }
     // mode create: dua tahap
