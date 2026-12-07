@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -24,6 +24,7 @@ import {
   PrimaryButton,
   PriorityBadge,
   SectionTitle,
+  TAB_BAR_CLEARANCE,
 } from '../components/ui';
 import { DateField, TimeField } from '../components/pickers';
 
@@ -31,11 +32,26 @@ type Filter = 'semua' | 'belum' | 'selesai';
 
 const PRIORITY_WEIGHT: Record<Priority, number> = { tinggi: 0, sedang: 1, rendah: 2 };
 
-export default function TasksScreen() {
+export default function TasksScreen({
+  filterRequest,
+}: {
+  /**
+   * Permintaan filter dari luar (mis. kartu "tugas selesai" di Profil
+   * membuka layar ini dengan filter 'selesai'). `nonce` berubah tiap
+   * permintaan supaya permintaan yang sama berulang tetap diterapkan.
+   * Filter yang diubah manual oleh user di layar ini TIDAK ditimpa
+   * selama tidak ada permintaan baru.
+   */
+  filterRequest?: { filter: Filter; nonce: number } | null;
+}) {
   const { state, toggleTask, addTask, updateTask, deleteTask, toggleSubtask, addSubtask } =
     useZeitplan();
   const { theme } = useTheme();
   const [filter, setFilter] = useState<Filter>('semua');
+
+  useEffect(() => {
+    if (filterRequest) setFilter(filterRequest.filter);
+  }, [filterRequest]);
   const [query, setQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -317,7 +333,9 @@ export default function TasksScreen() {
           );
         })
       )}
-      <View style={{ height: 24 }} />
+      {/* Jarak bawah supaya tugas paling bawah bisa di-scroll sampai
+          kelihatan penuh di atas navbar yang mengambang. */}
+      <View style={{ height: TAB_BAR_CLEARANCE }} />
 
       {/* Pop-up tambah tugas */}
       <CenteredModal visible={addOpen} onClose={() => setAddOpen(false)}>
