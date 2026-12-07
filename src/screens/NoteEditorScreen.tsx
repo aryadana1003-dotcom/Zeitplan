@@ -216,20 +216,22 @@ export default function NoteEditorScreen({
   const save = () => {
     // Buang blok teks kosong (kecuali bila tidak ada isi sama sekali),
     // lalu turunkan body & photos dari blok supaya pencarian, cuplikan,
-    // dan thumbnail di layar Catatan tetap jalan.
+    // dan thumbnail di layar Catatan tetap jalan. Judul dirapikan dulu
+    // supaya judul kosong tidak tersimpan sebagai spasi (bug 2026-12-08).
+    const cleanTitle = title.trim() || 'Catatan baru';
     const cleaned = cleanBlocks(blocks);
     const body = blocksToBody(cleaned);
     const photos = blocksToPhotos(cleaned);
     if (note) {
       updateNote(note.id, {
-        title,
+        title: cleanTitle,
         body,
         topic,
         photos: photos.length > 0 ? photos : undefined,
         blocks: cleaned,
       });
     } else {
-      addNote(title, body, topic, photos, cleaned);
+      addNote(cleanTitle, body, topic, photos, cleaned);
     }
     onBack();
   };
