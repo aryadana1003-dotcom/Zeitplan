@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import {
@@ -9,18 +10,26 @@ import {
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ZeitplanProvider, useTheme } from './src/lib/store';
+import { ZeitplanProvider, useTheme, useZeitplan } from './src/lib/store';
 import { FONT } from './src/lib/theme';
-import { BLUE, OwlAvatar, YELLOW } from './src/components/ui';
-import { MaterialIcon, TabIcon } from './src/components/icons';
+import { BLUE, OwlAvatar } from './src/components/ui';
+import { TabIcon } from './src/components/icons';
 import type { TabKey } from './src/components/icons';
 import TodayScreen from './src/screens/TodayScreen';
 import ScheduleScreen from './src/screens/ScheduleScreen';
 import TasksScreen from './src/screens/TasksScreen';
 import NotesScreen from './src/screens/NotesScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import type { ProfilePage } from './src/screens/ProfileScreen';
 import LicensesScreen from './src/screens/LicensesScreen';
-import { formatDateLong, todayKey } from './src/lib/dates';
+import LoginScreen from './src/screens/LoginScreen';
+import GuestNameScreen from './src/screens/GuestNameScreen';
+import ThemeScreen from './src/screens/ThemeScreen';
+import AccountScreen from './src/screens/AccountScreen';
+import SharingScreen from './src/screens/SharingScreen';
+import StorageScreen from './src/screens/StorageScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
+import AboutScreen from './src/screens/AboutScreen';
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'today', label: 'Hari Ini' },
@@ -30,53 +39,158 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'profile', label: 'Profil' },
 ];
 
+type SubPage = ProfilePage | 'licenses';
+
 function Shell() {
   const [tab, setTab] = useState<TabKey>('today');
-  const [screen, setScreen] = useState<'main' | 'licenses'>('main');
+  const [page, setPage] = useState<SubPage | null>(null);
+  const [licensesReturn, setLicensesReturn] = useState<SubPage | null>(null);
+  const [authStep, setAuthStep] = useState<'login' | 'guest-name'>('login');
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useTheme();
+  const { account, authReady, loginGuest, loginGoogle, setNotifPrompted } = useZeitplan();
+  const notifAskedRef = useRef(false);
 
-  if (screen === 'licenses') {
+  // Minta izin notifikasi SEKALI, saat user pertama kali masuk beranda.
+  useEffect(() => {
+    if (!authReady || !account || account.notifPrompted || notifAskedRef.current) return;
+    notifAskedRef.current = true;
+    Alert.alert(
+      'Aktifkan notifikasi?',
+      'Aktifkan notifikasi agar Zeitplan bisa mengingatkan jadwal dan tugasmu.',
+      [
+        {
+          text: 'Nanti saja',
+          style: 'cancel',
+          onPress: () => setNotifPrompted(false),
+        },
+        {
+          text: 'Aktifkan notifikasi',
+          onPress: async () => {
+            try {
+              const res = await Notifications.requestPermissionsAsync();
+              setNotifPrompted(res.status === 'granted');
+            } catch {
+              setNotifPrompted(false);
+            }
+          },
+        },
+      ],
+    );
+  }, [authReady, account, setNotifPrompted]);
+
+  if (!authReady) {
     return (
       <View style={[styles.root, { backgroundColor: theme.bg }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
-        <LicensesScreen onBack={() => setScreen('main')} />
+        <View style={styles.loading}>
+          <OwlAvatar size={72} />
+          <ActivityIndicator size="large" color={BLUE} style={{ marginTop: 24 }} />
+        </View>
       </View>
     );
   }
 
+  // Belum login / belum onboarding -> layar masuk.
+  if (!account) {
+    if (authStep === 'guest-name') {
+      return (
+        <View style={[styles.root, { backgroundColor: theme.bg }]}>
+          <StatusBar style={isDark ? 'light' : 'dark'} />
+          <GuestNameScreen
+            onSubmit={(name) => {
+              loginGuest(name);
+              setAuthStep('login');
+            }}
+          />
+        </View>
+      );
+    }
+    return (
+      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <LoginScreen
+          onGoogleLogin={(profile) => loginGoogle(profile)}
+          onGuest={() => setAuthStep('guest-name')}
+        />
+      </View>
+    );
+  }
+
+  const openLicenses = (from: SubPage | null) => {
+    setLicensesReturn(from);
+    setPage('licenses');
+  };
+
+  if (page === 'licenses') {
+    return (
+      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <LicensesScreen onBack={() => setPage(licensesReturn)} />
+      </View>
+    );
+  }
+  if (page === 'theme') {
+    return (
+      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <ThemeScreen onBack={() => setPage(null)} />
+      </View>
+    );
+  }
+  if (page === 'account') {
+    return (
+      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <AccountScreen onBack={() => setPage(null)} />
+      </View>
+    );
+  }
+  if (page === 'sharing') {
+    return (
+      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <SharingScreen onBack={() => setPage(null)} />
+      </View>
+    );
+  }
+  if (page === 'storage') {
+    return (
+      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <StorageScreen onBack={() => setPage(null)} />
+      </View>
+    );
+  }
+  if (page === 'settings') {
+    return (
+      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <SettingsScreen onBack={() => setPage(null)} />
+      </View>
+    );
+  }
+  if (page === 'about') {
+    return (
+      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <AboutScreen onBack={() => setPage(null)} onOpenLicenses={() => openLicenses('about')} />
+      </View>
+    );
+  }
+
+  // Beranda utama: TIDAK ADA lagi bar atas global (logo + tanggal +
+  // badge versi + tombol gear) — isinya menduplikasi layar Hari Ini.
+  // Jarak aman dari status bar diatur di sini (insets.top).
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <View
-        style={[
-          styles.header,
-          { paddingTop: insets.top + 12, paddingBottom: 8 },
-        ]}>
-        <OwlAvatar size={40} />
-        <View style={{ flex: 1, marginLeft: 10 }}>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Zeitplan</Text>
-          <Text style={[styles.headerDate, { color: theme.muted }]}>
-            {formatDateLong(todayKey())}
-          </Text>
-        </View>
-        <View style={styles.headerBadge}>
-          <Text style={styles.headerBadgeText}>v1.0.0</Text>
-        </View>
-        <TouchableOpacity
-          style={[styles.settingsButton, { backgroundColor: theme.card, borderColor: theme.border }]}
-          onPress={() => setTab('profile')}
-          accessibilityLabel="Buka pengaturan">
-          <MaterialIcon name="settings" size={22} color={theme.muted} />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.content}>
+      <View style={[styles.content, { paddingTop: insets.top + 10 }]}>
         {tab === 'today' ? <TodayScreen /> : null}
         {tab === 'schedule' ? <ScheduleScreen /> : null}
         {tab === 'tasks' ? <TasksScreen /> : null}
         {tab === 'notes' ? <NotesScreen /> : null}
-        {tab === 'profile' ? <ProfileScreen onOpenLicenses={() => setScreen('licenses')} /> : null}
+        {tab === 'profile' ? <ProfileScreen onOpenPage={(p) => setPage(p)} /> : null}
       </View>
 
       <View
@@ -161,29 +275,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#F4F7FE',
     flex: 1,
     justifyContent: 'center',
-  },
-  header: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-  },
-  headerTitle: { fontSize: 20, fontFamily: FONT.bold },
-  headerDate: { fontFamily: FONT.regular, fontSize: 12 },
-  headerBadge: {
-    backgroundColor: YELLOW,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  headerBadgeText: { color: '#0F1E3D', fontSize: 11, fontFamily: FONT.bold },
-  settingsButton: {
-    alignItems: 'center',
-    borderRadius: 999,
-    borderWidth: 1,
-    height: 40,
-    justifyContent: 'center',
-    marginLeft: 8,
-    width: 40,
   },
   content: { flex: 1 },
   tabBarWrap: {
