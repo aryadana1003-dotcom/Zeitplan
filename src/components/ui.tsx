@@ -1,21 +1,26 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronLeft } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check } from 'lucide-react-native';
 import { CATEGORY_COLORS } from '../types';
 import type { Category, Priority } from '../types';
-import { BLUE, FONT, YELLOW } from '../lib/theme';
+import { BLUE, BLUE_LIGHT, FONT, YELLOW } from '../lib/theme';
 import { useTheme } from '../lib/store';
 
-export { BLUE, FONT, YELLOW };
+export { BLUE, BLUE_LIGHT, FONT, YELLOW };
 export const NAVY = '#0F1E3D';
 export const BG = '#F4F7FE';
 export const MUTED = '#64748B';
@@ -23,11 +28,14 @@ export const CARD = '#FFFFFF';
 export const BORDER = '#E2E8F0';
 
 /**
- * Gambar Mister Owl asli (assets/adaptive-icon.png, PNG transparan) —
- * menggantikan emoji burung hantu yang dipakai di v1.
+ * Gambar Mister Owl asli (assets/adaptive-icon.png, PNG transparan).
+ * Sejak revisi desain 2026-12-07, Mr. Owl TIDAK lagi tampil sebagai
+ * karakter maskot di dalam aplikasi — ia hanya dipakai sebagai LOGO:
+ * mark kecil di layar login, Tentang, dan avatar profil (placeholder).
  */
 export const OWL_IMAGE = require('../../assets/adaptive-icon.png');
 
+/** Logo kecil Mister Owl (mark bundar) — dipakai di login & Tentang. */
 export function OwlAvatar({ size = 44 }: { size?: number }) {
   return (
     <View
@@ -44,7 +52,7 @@ export function OwlAvatar({ size = 44 }: { size?: number }) {
   );
 }
 
-/** Gambar Mister Owl tanpa bingkai lingkaran (untuk layar login dsb.). */
+/** Gambar Mister Owl tanpa bingkai lingkaran (logo kecil di Tentang). */
 export function OwlImage({ size = 96 }: { size?: number }) {
   return (
     <Image
@@ -56,8 +64,31 @@ export function OwlImage({ size = 96 }: { size?: number }) {
 }
 
 /**
+ * Latar gradasi liquid glass untuk seluruh layar. Dipakai sebagai root
+ * di App.tsx; layar-layar di dalamnya transparan supaya gradasi terlihat.
+ */
+export function GlassBackground({
+  children,
+  style,
+}: {
+  children: React.ReactNode;
+  style?: object;
+}) {
+  const { theme } = useTheme();
+  return (
+    <LinearGradient
+      colors={theme.gradient as [string, string, ...string[]]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={[{ flex: 1 }, style]}>
+      {children}
+    </LinearGradient>
+  );
+}
+
+/**
  * Foto profil: tampilkan foto user (URI lokal dari galeri / foto Google)
- * bila ada, kalau tidak tampilkan Mister Owl.
+ * bila ada, kalau tidak tampilkan logo Mister Owl kecil.
  */
 export function ProfilePhoto({
   photoUri,
@@ -96,7 +127,7 @@ export function SubPageHeader({
   return (
     <View style={[styles.subHeader, { paddingTop: insets.top + 8 }]}>
       <TouchableOpacity
-        style={[styles.backButton, { backgroundColor: theme.card, borderColor: theme.border }]}
+        style={[styles.backButton, { backgroundColor: theme.glass, borderColor: theme.glassBorder }]}
         onPress={onBack}
         accessibilityLabel="Kembali">
         <ChevronLeft size={22} color={theme.text} />
@@ -107,46 +138,95 @@ export function SubPageHeader({
   );
 }
 
-/** Pop-up bawah (bottom sheet) yang dipakai form tambah agenda/tugas dsb. */
-export function ModalSheet({
+/**
+ * Pop-up TERPUSAT (CenteredModal): semua pop-up di Zeitplan muncul di
+ * tengah layar dengan animasi fade + scale, BUKAN slide dari bawah.
+ * Isinya dibungkus KeyboardAvoidingView + ScrollView supaya kolom input
+ * ikut naik saat keyboard HP muncul dan tombol tetap terlihat.
+ */
+export function CenteredModal({
   visible,
   onClose,
   children,
+  wide,
 }: {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  /** true untuk pop-up lebar (mis. tabel mingguan) */
+  wide?: boolean;
 }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const fade = useRef(new Animated.Value(0)).current;
+  const scale = useRef(new Animated.Value(0.94)).current;
+  const [show, setShow] = useState(visible);
+
+  useEffect(() => {
+    if (visible) {
+      setShow(true);
+      Animated.parallel([
+        Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }),
+        Animated.spring(scale, { toValue: 1, friction: 9, tension: 140, useNativeDriver: true }),
+      ]).start();
+    } else {
+      Animated.timing(fade, { toValue: 0, duration: 140, useNativeDriver: true }).start(
+        () => {
+          setShow(false);
+          scale.setValue(0.94);
+        },
+      );
+    }
+  }, [visible, fade, scale]);
+
+  if (!show) return null;
+
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.sheetOverlay}>
-        <TouchableOpacity style={styles.sheetDismiss} onPress={onClose} activeOpacity={1} />
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: theme.card,
-              borderColor: theme.border,
-              paddingBottom: insets.bottom + 20,
-            },
-          ]}>
-          <View style={[styles.sheetHandle, { backgroundColor: theme.border }]} />
-          {children}
-        </View>
-      </View>
+    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}>
+        <Animated.View style={[styles.modalOverlay, { opacity: fade }]}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            onPress={onClose}
+            activeOpacity={1}
+          />
+          <Animated.View
+            style={[
+              styles.modalCard,
+              wide ? styles.modalCardWide : undefined,
+              {
+                transform: [{ scale }],
+                backgroundColor: theme.glassStrong,
+                borderColor: theme.glassBorder,
+                shadowColor: theme.shadow,
+                paddingBottom: insets.bottom + 18,
+              },
+            ]}>
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled">
+              {children}
+            </ScrollView>
+          </Animated.View>
+        </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
+/** Alias lama — semua pemakaian sudah beralih ke CenteredModal. */
+export const ModalSheet = CenteredModal;
+
+/** Kartu kaca liquid glass: latar semi-transparan + border terang. */
 export function Card({ children, style }: { children: React.ReactNode; style?: object }) {
   const { theme } = useTheme();
   return (
     <View
       style={[
         styles.card,
-        { backgroundColor: theme.card, borderColor: theme.border },
+        { backgroundColor: theme.card, borderColor: theme.glassBorder, shadowColor: theme.shadow },
         style,
       ]}>
       {children}
@@ -217,11 +297,18 @@ export function PrimaryButton({
     <TouchableOpacity
       style={[styles.button, disabled ? styles.buttonDisabled : undefined]}
       onPress={onPress}
-      disabled={disabled}>
-      <View style={styles.buttonInner}>
-        {icon}
-        <Text style={styles.buttonText}>{label}</Text>
-      </View>
+      disabled={disabled}
+      activeOpacity={0.85}>
+      <LinearGradient
+        colors={[BLUE, BLUE_LIGHT]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.buttonGradient}>
+        <View style={styles.buttonInner}>
+          {icon}
+          <Text style={styles.buttonText}>{label}</Text>
+        </View>
+      </LinearGradient>
     </TouchableOpacity>
   );
 }
@@ -284,7 +371,7 @@ export function EmptyState({
 const styles = StyleSheet.create({
   owl: {
     alignItems: 'center',
-    backgroundColor: '#DBEAFE',
+    backgroundColor: 'rgba(203,233,253,0.85)',
     borderColor: YELLOW,
     borderWidth: 2,
     justifyContent: 'center',
@@ -306,28 +393,34 @@ const styles = StyleSheet.create({
     width: 40,
   },
   subHeaderTitle: { fontFamily: FONT.bold, fontSize: 18 },
-  sheetOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,30,61,0.45)' },
-  sheetDismiss: { flex: 1 },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+  modalOverlay: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(3,25,91,0.55)',
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  modalCard: {
+    borderRadius: 24,
     borderWidth: 1,
-    borderBottomWidth: 0,
-    maxHeight: '88%',
-    paddingHorizontal: 16,
-    paddingTop: 10,
+    elevation: 16,
+    maxHeight: '86%',
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    shadowOffset: { height: 8, width: 0 },
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
+    width: '100%',
   },
-  sheetHandle: {
-    alignSelf: 'center',
-    borderRadius: 3,
-    height: 5,
-    marginBottom: 12,
-    width: 44,
-  },
+  modalCardWide: { maxHeight: '88%' },
   card: {
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
+    elevation: 4,
     padding: 16,
+    shadowOffset: { height: 3, width: 0 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
   },
   sectionTitle: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 10, marginTop: 20 },
   sectionTitleText: { fontSize: 18, fontFamily: FONT.bold },
@@ -344,12 +437,14 @@ const styles = StyleSheet.create({
   priority: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   priorityText: { fontSize: 11, fontFamily: FONT.bold },
   button: {
-    alignItems: 'center',
-    backgroundColor: BLUE,
-    borderRadius: 12,
-    paddingVertical: 13,
+    borderRadius: 14,
+    overflow: 'hidden',
   },
   buttonDisabled: { opacity: 0.5 },
+  buttonGradient: {
+    alignItems: 'center',
+    paddingVertical: 13,
+  },
   buttonInner: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   buttonText: { color: '#fff', fontSize: 15, fontFamily: FONT.bold },
   checkbox: {
