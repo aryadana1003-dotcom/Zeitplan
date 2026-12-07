@@ -73,7 +73,7 @@ export default function LicensesScreen({ onBack }: { onBack: () => void }) {
                           <Text style={[styles.detailLabel, { color: theme.muted }]}>Lisensi</Text>
                           <Text style={[styles.detailText, { color: theme.text }]}>{item.licenseSummary}</Text>
                           <TouchableOpacity onPress={() => Linking.openURL(item.source)}>
-                            <Text style={[styles.detailSource, { color: '#2668E8' }]}>{item.source}</Text>
+                            <Text style={[styles.detailSource, { color: theme.accent }]}>{item.source}</Text>
                           </TouchableOpacity>
                         </View>
                       ) : null}
