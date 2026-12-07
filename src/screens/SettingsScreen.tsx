@@ -1,12 +1,18 @@
 import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { Bell, BellRing } from 'lucide-react-native';
+import { Bell, BellRing, ChevronRight, LayoutGrid } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
 import { BLUE, Card, FONT, SubPageHeader } from '../components/ui';
 
-/** Pengaturan: notifikasi, pengingat, pembaruan. */
-export default function SettingsScreen({ onBack }: { onBack: () => void }) {
+/** Pengaturan: notifikasi, pengingat, pembaruan, widget. */
+export default function SettingsScreen({
+  onBack,
+  onOpenWidget,
+}: {
+  onBack: () => void;
+  onOpenWidget: () => void;
+}) {
   const { account, setNotifPrompted, setUpdateNotifications } = useZeitplan();
   const { theme } = useTheme();
   const [checking, setChecking] = useState(false);
@@ -30,7 +36,7 @@ export default function SettingsScreen({ onBack }: { onBack: () => void }) {
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+    <View style={styles.root}>
       <SubPageHeader title="Pengaturan" onBack={onBack} />
       <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
         <Card style={styles.card}>
@@ -76,6 +82,19 @@ export default function SettingsScreen({ onBack }: { onBack: () => void }) {
             trackColor={{ false: theme.border, true: BLUE }}
           />
         </Card>
+
+        <Card style={styles.card}>
+          <TouchableOpacity style={styles.widgetRow} onPress={onOpenWidget}>
+            <LayoutGrid size={20} color={BLUE} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.title, { color: theme.text }]}>Widget layar beranda</Text>
+              <Text style={[styles.body, { color: theme.muted }]}>
+                Tampilkan jadwal hari ini di layar beranda HP (hanya di APK hasil build).
+              </Text>
+            </View>
+            <ChevronRight size={18} color={theme.muted} />
+          </TouchableOpacity>
+        </Card>
         <View style={{ height: 24 }} />
       </ScrollView>
     </View>
@@ -100,4 +119,5 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   buttonText: { color: '#fff', fontFamily: FONT.bold },
+  widgetRow: { alignItems: 'center', flexDirection: 'row', gap: 10 },
 });
