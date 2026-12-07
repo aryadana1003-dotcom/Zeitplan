@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { Info, LayoutGrid, RefreshCw } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, useZeitplan } from '../lib/store';
 import { BLUE, Card, FONT, PrimaryButton, SubPageHeader } from '../components/ui';
 import { getWidgetPreview, refreshWidgetData } from '../lib/widgetData';
@@ -15,7 +16,7 @@ import { getWidgetPreview, refreshWidgetData } from '../lib/widgetData';
  * Pengaturan widget layar beranda Android.
  *
  * Menampilkan pratinjau widget (tampilan yang sama dengan widget asli:
- * kartu gelap glossy + tanggal hari ini + 3 upcoming), penjelasan jujur
+ * kartu gelap solid + tanggal hari ini + 3 upcoming), penjelasan jujur
  * bahwa widget hanya berfungsi di APK hasil build (bukan di Expo Go),
  * langkah menambahkannya, dan tombol untuk memperbarui data widget.
  *
@@ -63,8 +64,13 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
           Seperti inilah widget Zeitplan di layar beranda — dihitung dari jadwalmu hari ini.
         </Text>
 
-        {/* Tiruan widget: kartu gelap glossy, selalu gelap seperti widget asli. */}
-        <View style={styles.widgetCard}>
+        {/* Tiruan widget: kartu gradasi biru solid, selalu gelap seperti
+            widget asli (tanpa efek kaca/blur). */}
+        <LinearGradient
+          colors={['#0B2CB1', '#03195B']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.widgetCard}>
           <Text style={styles.widgetBrand}>Zeitplan</Text>
           <Text style={styles.widgetDate}>{preview.dateLabel}</Text>
           <Text style={styles.widgetDay}>{preview.dayLabel}</Text>
@@ -88,7 +94,7 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
               </View>
             ))
           )}
-        </View>
+        </LinearGradient>
 
         <Card style={styles.card}>
           <View style={styles.noteRow}>
@@ -155,7 +161,6 @@ const styles = StyleSheet.create({
   sectionLabel: { fontSize: 16, fontFamily: FONT.bold, marginTop: 8 },
   sectionDesc: { fontFamily: FONT.regular, fontSize: 13, lineHeight: 19, marginTop: 4 },
   widgetCard: {
-    backgroundColor: '#03195b',
     borderColor: '#3781FC',
     borderRadius: 24,
     borderWidth: 1,
