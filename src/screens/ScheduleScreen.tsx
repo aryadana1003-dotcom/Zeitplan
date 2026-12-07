@@ -1,9 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Dimensions,
   FlatList,
-  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,18 +10,15 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  ImagePlus,
   Plus,
   Table2,
   Trash2,
   Users,
-  X,
 } from 'lucide-react-native';
 import { CATEGORIES, useTheme, useZeitplan } from '../lib/store';
 import {
@@ -54,7 +50,10 @@ import {
 import { TimeField } from '../components/pickers';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const MONTH_WIDTH = SCREEN_WIDTH - 32;
+/** Lebar satu halaman bulan = lebar layar − padding root (16×2) −
+// padding kartu kalender (16×2). Dulu memakai SCREEN_WIDTH − 32
+// sehingga kolom terakhir (Minggu) terpotong di tepi kanan. */
+const MONTH_WIDTH = SCREEN_WIDTH - 64;
 
 interface MonthItem {
   year: number;
@@ -76,13 +75,16 @@ const MONTHS_ID = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
 
-type CalView = 'month' | 'week' | 'day' | 'year';
-
 export default function ScheduleScreen() {
-  const { state, account, addAgenda, deleteAgenda } = useZeitplan();
-  const { theme, isDark } = useTheme();
+  const { state, account, addAgenda, updateAgenda, deleteAgenda } = useZeitplan();
+  const { theme } = useTheme();
   const [selectedDay, setSelectedDay] = useState<number>(todayWeekday());
-  const [agendaModal, setAgendaModal] = useState<{ dateKey: string | null; day: number } | null>(null);
+  const [agendaModal, setAgendaModal] = useState<{
+    dateKey: string | null;
+    day: number;
+    /** Bila terisi, pop-up dalam mode EDIT agenda ini. */
+    editId?: string;
+  } | null>(null);
   const [dayDetail, setDayDetail] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AgendaItem | null>(null);
   const [weekTableOpen, setWeekTableOpen] = useState(false);
@@ -90,19 +92,12 @@ export default function ScheduleScreen() {
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('10:00');
   const [category, setCategory] = useState<Category>('Kerja');
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
 
-  // Kalender
-  const [calView, setCalView] = useState<CalView>('month');
+  // Kalender HANYA tampil BULAN (segmen Tahun/Minggu/Hari dihapus
+  // atas permintaan arya, 2026-12-07). Tanggal yang dipilih ditandai
+  // lingkaran biru penuh; default = hari ini.
+  const [selectedDate, setSelectedDate] = useState<string>(todayKey());
   const [monthIndex, setMonthIndex] = useState(6);
-  const [weekAnchor, setWeekAnchor] = useState<string>(todayKey());
-  // Rotasi foto tanggal: bila >1 agenda berfoto di tanggal yang sama,
-  // gambar di sel tanggal berganti otomatis tiap 3 detik.
-  const [photoTick, setPhotoTick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setPhotoTick((v) => v + 1), 3000);
-    return () => clearInterval(t);
-  }, []);
 
   const months = useMemo(buildMonths, []);
   const monthListRef = useRef<FlatList<MonthItem> | null>(null);
@@ -129,15 +124,6 @@ export default function ScheduleScreen() {
       .sort((a, b) => timeToMinutes(a.start) - timeToMinutes(b.start));
   };
 
-  /** Foto yang tampil di sel tanggal (berotasi bila lebih dari 1). */
-  const photoOnDate = (dateKey: string): string | null => {
-    const photos = agendasOnDate(dateKey)
-      .map((a) => a.photoUri)
-      .filter((u): u is string => !!u);
-    if (photos.length === 0) return null;
-    return photos[photoTick % photos.length];
-  };
-
   const hasAgendaOn = (dateKey: string): boolean => agendasOnDate(dateKey).length > 0;
 
   const openAgendaForDay = (day: number) => {
@@ -145,7 +131,6 @@ export default function ScheduleScreen() {
     setStart('09:00');
     setEnd('10:00');
     setCategory('Kerja');
-    setPhotoUri(null);
     setAgendaModal({ dateKey: null, day });
   };
 
@@ -156,12 +141,22 @@ export default function ScheduleScreen() {
     setStart('09:00');
     setEnd('10:00');
     setCategory('Kerja');
-    setPhotoUri(null);
     setAgendaModal({ dateKey, day });
   };
 
-  /** Ketuk tanggal: bila ada agenda, tampilkan daftarnya + tombol tambah. */
+  /** Buka pop-up dalam mode EDIT dengan field terisi data lama. */
+  const openEditAgenda = (a: AgendaItem) => {
+    setTitle(a.title);
+    setStart(a.start);
+    setEnd(a.end);
+    setCategory(a.category);
+    setAgendaModal({ dateKey: a.date ?? null, day: a.day, editId: a.id });
+  };
+
+  /** Ketuk tanggal: tandai sebagai tanggal terpilih, lalu tampilkan
+      daftar agendanya + tombol tambah (juga bisa edit dari sana). */
   const onDatePress = (dateKey: string) => {
+    setSelectedDate(dateKey);
     setDayDetail(dateKey);
   };
 
@@ -171,39 +166,28 @@ export default function ScheduleScreen() {
       Alert.alert('Jam tidak valid', 'Jam selesai harus setelah jam mulai.');
       return;
     }
-    addAgenda({
-      title: title.trim(),
-      category,
-      day: agendaModal.day,
-      start,
-      end,
-      date: agendaModal.dateKey ?? undefined,
-      photoUri: photoUri ?? undefined,
-    });
+    if (agendaModal.editId) {
+      updateAgenda(agendaModal.editId, {
+        title: title.trim(),
+        category,
+        day: agendaModal.day,
+        start,
+        end,
+        date: agendaModal.dateKey ?? undefined,
+      });
+    } else {
+      addAgenda({
+        title: title.trim(),
+        category,
+        day: agendaModal.day,
+        start,
+        end,
+        date: agendaModal.dateKey ?? undefined,
+      });
+    }
     setAgendaModal(null);
     setDayDetail(null);
     setTitle('');
-    setPhotoUri(null);
-  };
-
-  const pickAgendaPhoto = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (perm.status !== 'granted') {
-      Alert.alert(
-        'Izin galeri dibutuhkan',
-        'Izinkan Zeitplan mengakses galeri supaya kamu bisa memilih foto agenda.',
-      );
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [4, 3],
-      quality: 0.7,
-    });
-    if (!result.canceled && result.assets[0]) {
-      setPhotoUri(result.assets[0].uri);
-    }
   };
 
   const scrollToMonth = (idx: number) => {
@@ -214,14 +198,6 @@ export default function ScheduleScreen() {
       monthListRef.current?.scrollToOffset({ offset: clamped * MONTH_WIDTH, animated: true });
     }
     setMonthIndex(clamped);
-  };
-
-  const onViewPress = (v: CalView) => {
-    if (v === 'day' || v === 'year') {
-      Alert.alert('Segera hadir', `Tampilan ${v === 'day' ? 'Hari' : 'Tahun'} akan hadir di pembaruan berikutnya.`);
-      return;
-    }
-    setCalView(v);
   };
 
   // Minggu ini (Senin-Minggu) untuk tabel mingguan.
@@ -263,87 +239,69 @@ export default function ScheduleScreen() {
     });
   }, [weekDays, state.agenda, state.tasks]);
 
-  // Minggu yang ditampilkan di tampilan Week (berjangkar pada weekAnchor).
-  const weekStripDays = useMemo(() => {
-    const monday = addDaysKey(weekAnchor, -(parseKey(weekAnchor).getDay() + 6) % 7);
-    return Array.from({ length: 7 }, (_, i) => addDaysKey(monday, i));
-  }, [weekAnchor]);
-
   const renderMonth = ({ item }: { item: MonthItem }) => {
     const { year, month } = item;
     const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7; // Senin=0
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const cells: (number | null)[] = [
-      ...Array<null>(firstWeekday).fill(null),
-      ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
-    ];
+    const daysInPrevMonth = new Date(year, month, 0).getDate();
+    // Sel kalender: tanggal bulan sebelumnya (redup) di awal, tanggal
+    // bulan ini, lalu tanggal bulan berikutnya (redup) sampai genap
+    // jumlah minggu — seperti kalender referensi (Feb 2026).
+    const cells: { day: number; key: string; inMonth: boolean }[] = [];
+    for (let i = 0; i < firstWeekday; i++) {
+      const day = daysInPrevMonth - firstWeekday + 1 + i;
+      const d = new Date(year, month - 1, day);
+      cells.push({ day, key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(day)}`, inMonth: false });
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      cells.push({ day, key: `${year}-${pad(month + 1)}-${pad(day)}`, inMonth: true });
+    }
+    let nextDay = 1;
+    while (cells.length % 7 !== 0) {
+      const d = new Date(year, month + 1, nextDay);
+      cells.push({ day: nextDay, key: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(nextDay)}`, inMonth: false });
+      nextDay += 1;
+    }
     return (
-      <View style={{ width: MONTH_WIDTH, paddingHorizontal: 2 }}>
+      <View style={{ width: MONTH_WIDTH }}>
         <View style={styles.monthGrid}>
           {['S', 'S', 'R', 'K', 'J', 'S', 'M'].map((d, i) => (
             <Text key={i} style={[styles.calHead, { color: theme.muted }]}>{d}</Text>
           ))}
-          {cells.map((day, i) => {
-            if (day === null) return <View key={`e-${i}`} style={styles.calCell} />;
-            const key = `${year}-${pad(month + 1)}-${pad(day)}`;
+          {cells.map((cell) => {
+            const { day, key, inMonth } = cell;
             const hasTask = taskDates.has(key);
             const hasAgenda = hasAgendaOn(key);
             const isTodayCell = key === todayKey();
-            const photo = photoOnDate(key);
+            const isSelected = key === selectedDate;
             return (
               <TouchableOpacity
-                key={day}
-                style={[
-                  styles.calCell,
-                  isTodayCell ? styles.calCellToday : undefined,
-                  !photo && hasAgenda && !isTodayCell ? { backgroundColor: theme.blueSoft } : undefined,
-                ]}
+                key={key}
+                style={styles.calCell}
                 onPress={() => onDatePress(key)}
                 accessibilityLabel={`Tanggal ${day} ${MONTHS_ID[month]}`}>
-                {photo ? (
-                  <Image source={{ uri: photo }} style={styles.calPhoto} resizeMode="cover" />
-                ) : null}
-                {photo ? (
-                  <LinearGradient
-                    colors={[
-                      'rgba(3,25,91,0.05)',
-                      'rgba(3,25,91,0.45)',
-                      'rgba(3,25,91,0.85)',
-                    ]}
-                    style={styles.calPhotoShade}
-                  />
-                ) : null}
-                {photo ? (
-                  // Sel berfoto: angka di kiri bawah di atas gradasi gelap
-                  // (tebal + bayangan teks, SELALU terbaca), titik penanda
-                  // di kanan bawah — tidak ada lagi yang tertutup foto.
-                  <View style={styles.calPhotoBar}>
-                    <Text style={[styles.calDay, styles.calDayPhoto]}>{day}</Text>
-                    <View style={styles.calDotsRow}>
-                      {hasTask ? (
-                        <View style={[styles.calDot, { backgroundColor: '#fff' }]} />
-                      ) : null}
-                      {hasAgenda ? (
-                        <View style={[styles.calDot, { backgroundColor: '#FFC531' }]} />
-                      ) : null}
-                    </View>
-                  </View>
-                ) : (
-                  <>
-                    <Text
-                      style={[
-                        styles.calDay,
-                        { color: isTodayCell ? '#fff' : theme.text },
-                        isTodayCell ? styles.calDayToday : undefined,
-                      ]}>
-                      {day}
-                    </Text>
-                    <View style={styles.calDots}>
-                      {hasTask ? <View style={[styles.calDot, { backgroundColor: isTodayCell ? '#fff' : BLUE }]} /> : null}
-                      {hasAgenda ? <View style={[styles.calDot, { backgroundColor: isTodayCell ? '#FFC531' : '#22C55E' }]} /> : null}
-                    </View>
-                  </>
-                )}
+                {/* Tanggal terpilih = lingkaran penuh biru (angka putih),
+                    seperti kalender referensi. Hari ini (bila tidak
+                    dipilih) ditandai cincin biru. */}
+                <View
+                  style={[
+                    styles.calCircle,
+                    isSelected ? { backgroundColor: BLUE } : undefined,
+                    !isSelected && isTodayCell ? { borderColor: BLUE, borderWidth: 1.5 } : undefined,
+                  ]}>
+                  <Text
+                    style={[
+                      styles.calDay,
+                      { color: isSelected ? '#fff' : inMonth ? theme.text : theme.muted },
+                      isSelected || isTodayCell ? styles.calDayBold : undefined,
+                    ]}>
+                    {day}
+                  </Text>
+                </View>
+                <View style={styles.calDots}>
+                  {hasTask ? <View style={[styles.calDot, { backgroundColor: BLUE }]} /> : null}
+                  {hasAgenda ? <View style={[styles.calDot, { backgroundColor: '#22C55E' }]} /> : null}
+                </View>
               </TouchableOpacity>
             );
           })}
@@ -427,26 +385,29 @@ export default function ScheduleScreen() {
         />
       ) : (
         dayAgenda.map((a) => (
-          <Card key={a.id} style={[styles.agendaCard, { borderLeftColor: CATEGORY_COLORS[a.category], borderLeftWidth: 4 }]}>
-            <View style={styles.agendaRow}>
-              {a.photoUri ? (
-                <Image source={{ uri: a.photoUri }} style={styles.agendaPhoto} resizeMode="cover" />
-              ) : null}
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.agendaTitle, { color: theme.text }]}>{a.title}</Text>
-                <Text style={[styles.agendaMeta, { color: theme.muted }]}>
-                  {a.start}–{a.end}
-                  {a.location ? ` · ${a.location}` : ''}
-                </Text>
-                <CategoryChip category={a.category} />
+          <TouchableOpacity
+            key={a.id}
+            onPress={() => openEditAgenda(a)}
+            accessibilityLabel={`Ubah agenda ${a.title}`}
+            activeOpacity={0.85}>
+            <Card style={[styles.agendaCard, { borderLeftColor: CATEGORY_COLORS[a.category], borderLeftWidth: 4 }]}>
+              <View style={styles.agendaRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.agendaTitle, { color: theme.text }]}>{a.title}</Text>
+                  <Text style={[styles.agendaMeta, { color: theme.muted }]}>
+                    {a.start}–{a.end}
+                    {a.location ? ` · ${a.location}` : ''}
+                  </Text>
+                  <CategoryChip category={a.category} />
+                </View>
+                <TouchableOpacity
+                  onPress={() => setDeleteTarget(a)}
+                  accessibilityLabel="Hapus agenda">
+                  <Trash2 size={20} color={theme.danger} />
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity
-                onPress={() => setDeleteTarget(a)}
-                accessibilityLabel="Hapus agenda">
-                <Trash2 size={20} color={theme.danger} />
-              </TouchableOpacity>
-            </View>
-          </Card>
+            </Card>
+          </TouchableOpacity>
         ))
       )}
 
@@ -460,151 +421,58 @@ export default function ScheduleScreen() {
 
       <SectionTitle title="Kalender" subtitle="Geser kiri-kanan untuk bulan lain. Ketuk tanggal untuk melihat agenda." />
 
-      {/* Segmen tampilan kalender */}
-      <View style={[styles.segments, { backgroundColor: theme.card, borderColor: theme.glassBorder }]}>
-        {(['year', 'month', 'week', 'day'] as CalView[]).map((v) => (
-          <TouchableOpacity
-            key={v}
-            style={[
-              styles.segment,
-              calView === v ? { backgroundColor: BLUE } : undefined,
-            ]}
-            onPress={() => onViewPress(v)}>
-            <Text
-              style={[
-                styles.segmentText,
-                { color: calView === v ? '#fff' : theme.text },
-              ]}>
-              {v === 'year' ? 'Tahun' : v === 'month' ? 'Bulan' : v === 'week' ? 'Minggu' : 'Hari'}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* Kartu kalender glossy */}
+      {/* Kartu kalender — hanya tampilan bulan */}
       <Card style={styles.calCard}>
         <View style={styles.calNav}>
           <TouchableOpacity
             style={[styles.navButton, { backgroundColor: theme.chipBg }]}
-            onPress={() => {
-              if (calView === 'month') scrollToMonth(monthIndex - 1);
-              else setWeekAnchor(addDaysKey(weekAnchor, -7));
-            }}
-            accessibilityLabel="Sebelumnya">
+            onPress={() => scrollToMonth(monthIndex - 1)}
+            accessibilityLabel="Bulan sebelumnya">
             <ChevronLeft size={20} color={theme.text} />
           </TouchableOpacity>
           <Text style={[styles.calTitle, { color: theme.text }]}>
-            {calView === 'month'
-              ? `${MONTHS_ID[currentMonth.month]} ${currentMonth.year}`
-              : `Minggu ${formatDateShort(weekStripDays[0])} – ${formatDateLong(weekStripDays[6])}`}
+            {`${MONTHS_ID[currentMonth.month]} ${currentMonth.year}`}
           </Text>
           <TouchableOpacity
             style={[styles.navButton, { backgroundColor: theme.chipBg }]}
-            onPress={() => {
-              if (calView === 'month') scrollToMonth(monthIndex + 1);
-              else setWeekAnchor(addDaysKey(weekAnchor, 7));
-            }}
-            accessibilityLabel="Berikutnya">
+            onPress={() => scrollToMonth(monthIndex + 1)}
+            accessibilityLabel="Bulan berikutnya">
             <ChevronRight size={20} color={theme.text} />
           </TouchableOpacity>
         </View>
 
-        {calView === 'month' ? (
-          <FlatList
-            ref={monthListRef}
-            data={months}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            decelerationRate="fast"
-            snapToInterval={MONTH_WIDTH}
-            snapToAlignment="center"
-            disableIntervalMomentum
-            initialScrollIndex={6}
-            getItemLayout={(_data, index) => ({
-              length: MONTH_WIDTH,
-              offset: MONTH_WIDTH * index,
-              index,
-            })}
-            keyExtractor={(m) => `${m.year}-${m.month}`}
-            renderItem={renderMonth}
-            onMomentumScrollEnd={(e) => {
-              const idx = Math.round(e.nativeEvent.contentOffset.x / MONTH_WIDTH);
-              setMonthIndex(Math.max(0, Math.min(months.length - 1, idx)));
-            }}
-            onScrollToIndexFailed={(info) => {
-              monthListRef.current?.scrollToOffset({
-                offset: info.index * MONTH_WIDTH,
-                animated: false,
-              });
-            }}
-            style={styles.monthList}
-          />
-        ) : (
-          <View style={styles.weekStrip}>
-            {weekStripDays.map((dateKey) => {
-              const d = parseKey(dateKey);
-              const photo = photoOnDate(dateKey);
-              const isTodayCell = dateKey === todayKey();
-              return (
-                <TouchableOpacity
-                  key={dateKey}
-                  style={[
-                    styles.weekCell,
-                    isTodayCell ? styles.calCellToday : undefined,
-                    !photo && hasAgendaOn(dateKey) && !isTodayCell
-                      ? { backgroundColor: theme.blueSoft }
-                      : undefined,
-                  ]}
-                  onPress={() => onDatePress(dateKey)}>
-                  {photo ? (
-                    <Image source={{ uri: photo }} style={styles.calPhoto} resizeMode="cover" />
-                  ) : null}
-                  {photo ? (
-                    <LinearGradient
-                      colors={[
-                        'rgba(3,25,91,0.05)',
-                        'rgba(3,25,91,0.45)',
-                        'rgba(3,25,91,0.85)',
-                      ]}
-                      style={styles.calPhotoShade}
-                    />
-                  ) : null}
-                  <Text
-                    style={[
-                      styles.weekDayName,
-                      { color: photo || isTodayCell ? '#fff' : theme.muted },
-                      photo ? styles.calDayPhoto : undefined,
-                    ]}>
-                    {dayNameShort((d.getDay() + 6) % 7)}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.weekDayNum,
-                      { color: photo || isTodayCell ? '#fff' : theme.text },
-                      photo ? styles.calDayPhoto : undefined,
-                    ]}>
-                    {d.getDate()}
-                  </Text>
-                  {hasAgendaOn(dateKey) ? (
-                    photo ? (
-                      <View
-                        style={[
-                          styles.calDot,
-                          { backgroundColor: '#FFC531', position: 'absolute', right: 6, top: 6 },
-                        ]}
-                      />
-                    ) : (
-                      <View style={[styles.calDot, { backgroundColor: isTodayCell ? '#FFC531' : '#22C55E' }]} />
-                    )
-                  ) : null}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
+        <FlatList
+          ref={monthListRef}
+          data={months}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          decelerationRate="fast"
+          snapToInterval={MONTH_WIDTH}
+          snapToAlignment="center"
+          disableIntervalMomentum
+          initialScrollIndex={6}
+          getItemLayout={(_data, index) => ({
+            length: MONTH_WIDTH,
+            offset: MONTH_WIDTH * index,
+            index,
+          })}
+          keyExtractor={(m) => `${m.year}-${m.month}`}
+          renderItem={renderMonth}
+          onMomentumScrollEnd={(e) => {
+            const idx = Math.round(e.nativeEvent.contentOffset.x / MONTH_WIDTH);
+            setMonthIndex(Math.max(0, Math.min(months.length - 1, idx)));
+          }}
+          onScrollToIndexFailed={(info) => {
+            monthListRef.current?.scrollToOffset({
+              offset: info.index * MONTH_WIDTH,
+              animated: false,
+            });
+          }}
+          style={styles.monthList}
+        />
 
         <Text style={[styles.calLegend, { color: theme.muted }]}>
-          Ketuk tanggal untuk melihat agenda · Titik biru = deadline tugas · Titik hijau = ada agenda · Foto di tanggal = foto agenda
+          Ketuk tanggal untuk melihat agenda · Titik biru = deadline tugas · Titik hijau = ada agenda
         </Text>
       </Card>
       <View style={{ height: 24 }} />
@@ -620,27 +488,32 @@ export default function ScheduleScreen() {
           </Text>
         ) : (
           dayDetailAgendas.map((a) => (
-            <View
+            <TouchableOpacity
               key={a.id}
-              style={[styles.dayAgendaRow, { borderColor: theme.border }]}>
-              {a.photoUri ? (
-                <Image source={{ uri: a.photoUri }} style={styles.dayAgendaPhoto} resizeMode="cover" />
-              ) : null}
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.agendaTitle, { color: theme.text }]}>{a.title}</Text>
-                <Text style={[styles.agendaMeta, { color: theme.muted }]}>
-                  {a.start}–{a.end} · {a.category}
-                </Text>
+              onPress={() => {
+                setDayDetail(null);
+                openEditAgenda(a);
+              }}
+              accessibilityLabel={`Ubah agenda ${a.title}`}
+              activeOpacity={0.85}>
+              <View
+                style={[styles.dayAgendaRow, { borderColor: theme.border }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.agendaTitle, { color: theme.text }]}>{a.title}</Text>
+                  <Text style={[styles.agendaMeta, { color: theme.muted }]}>
+                    {a.start}–{a.end} · {a.category}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => {
+                    setDayDetail(null);
+                    setDeleteTarget(a);
+                  }}
+                  accessibilityLabel="Hapus agenda">
+                  <Trash2 size={18} color={theme.danger} />
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity
-                onPress={() => {
-                  setDayDetail(null);
-                  setDeleteTarget(a);
-                }}
-                accessibilityLabel="Hapus agenda">
-                <Trash2 size={18} color={theme.danger} />
-              </TouchableOpacity>
-            </View>
+            </TouchableOpacity>
           ))
         )}
         <View style={{ marginTop: 14 }}>
@@ -683,13 +556,16 @@ export default function ScheduleScreen() {
         </View>
       </CenteredModal>
 
-      {/* Pop-up tambah agenda: yang diketik hanya judul; jam dipilih dari picker. */}
+      {/* Pop-up tambah / ubah agenda: yang diketik hanya judul; jam dipilih dari picker. */}
       <CenteredModal visible={agendaModal !== null} onClose={() => setAgendaModal(null)}>
         <Text style={[styles.modalTitle, { color: theme.text }]}>
-          Tambah agenda —{' '}
-          {agendaModal?.dateKey
-            ? formatDateLong(agendaModal.dateKey)
-            : dayNameLong(agendaModal?.day ?? selectedDay)}
+          {agendaModal?.editId
+            ? 'Ubah agenda'
+            : `Tambah agenda — ${
+                agendaModal?.dateKey
+                  ? formatDateLong(agendaModal.dateKey)
+                  : dayNameLong(agendaModal?.day ?? selectedDay)
+              }`}
         </Text>
         <TextInput
           style={[styles.input, inputStyle]}
@@ -717,28 +593,25 @@ export default function ScheduleScreen() {
             </TouchableOpacity>
           ))}
         </View>
-        <Text style={[styles.formLabel, { color: theme.muted }]}>Foto agenda (opsional, 1 foto)</Text>
-        {photoUri ? (
-          <View style={styles.photoPreview}>
-            <Image source={{ uri: photoUri }} style={styles.photoPreviewImg} resizeMode="cover" />
-            <TouchableOpacity
-              style={[styles.photoRemove, { backgroundColor: theme.danger }]}
-              onPress={() => setPhotoUri(null)}
-              accessibilityLabel="Hapus foto">
-              <X size={16} color="#fff" />
-            </TouchableOpacity>
-          </View>
-        ) : (
-          <TouchableOpacity
-            style={[styles.photoButton, { backgroundColor: theme.inputBg, borderColor: theme.border }]}
-            onPress={pickAgendaPhoto}>
-            <ImagePlus size={18} color={BLUE} />
-            <Text style={[styles.photoButtonText, { color: theme.text }]}>Tambah foto</Text>
-          </TouchableOpacity>
-        )}
         <View style={{ marginTop: 12 }}>
-          <PrimaryButton label="Simpan agenda" onPress={submitAgenda} />
+          <PrimaryButton
+            label={agendaModal?.editId ? 'Perbarui agenda' : 'Simpan agenda'}
+            onPress={submitAgenda}
+          />
         </View>
+        {agendaModal?.editId ? (
+          <TouchableOpacity
+            style={styles.deleteAgendaButton}
+            onPress={() => {
+              const target = state.agenda.find((a) => a.id === agendaModal.editId);
+              setAgendaModal(null);
+              if (target) setDeleteTarget(target);
+            }}
+            accessibilityLabel="Hapus agenda">
+            <Trash2 size={16} color={theme.danger} />
+            <Text style={[styles.deleteAgendaText, { color: theme.danger }]}>Hapus agenda</Text>
+          </TouchableOpacity>
+        ) : null}
       </CenteredModal>
 
       {/* Tabel seluruh jadwal satu minggu */}
@@ -880,24 +753,9 @@ const styles = StyleSheet.create({
   dayTitle: { fontSize: 18, fontFamily: FONT.bold, marginTop: 16 },
   agendaCard: { marginTop: 10, padding: 14 },
   agendaRow: { alignItems: 'flex-start', flexDirection: 'row', gap: 10 },
-  agendaPhoto: { borderRadius: 12, height: 56, width: 56 },
   agendaTitle: { fontSize: 15, fontFamily: FONT.bold },
   agendaMeta: { fontFamily: FONT.regular, fontSize: 12, marginVertical: 6 },
-  monthList: { marginHorizontal: -2 },
-  segments: {
-    borderRadius: 999,
-    borderWidth: 1,
-    flexDirection: 'row',
-    marginBottom: 12,
-    padding: 4,
-  },
-  segment: {
-    alignItems: 'center',
-    borderRadius: 999,
-    flex: 1,
-    paddingVertical: 8,
-  },
-  segmentText: { fontSize: 13, fontFamily: FONT.bold },
+  monthList: {},
   calCard: {
     borderRadius: 24,
     elevation: 6,
@@ -922,57 +780,22 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     height: 52,
     justifyContent: 'center',
-    overflow: 'hidden',
     width: '14.28%',
   },
-  calCellToday: { backgroundColor: BLUE },
-  calPhoto: { borderRadius: 14, height: '100%', position: 'absolute', width: '100%' },
-  // Overlay gradasi di atas foto sel: terang di atas, gelap di bawah —
-  // angka tanggal (putih tebal + bayangan) selalu terbaca di atas foto.
-  calPhotoShade: {
-    borderRadius: 14,
-    height: '100%',
-    position: 'absolute',
-    width: '100%',
-  },
-  // Bar bawah pada sel berfoto: angka kiri, titik penanda kanan.
-  calPhotoBar: {
+  // Lingkaran di belakang angka tanggal: tanggal terpilih terisi biru
+  // penuh (angka putih), hari ini bercincin biru bila tidak dipilih.
+  calCircle: {
     alignItems: 'center',
-    bottom: 3,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    left: 0,
-    paddingHorizontal: 6,
-    position: 'absolute',
-    right: 0,
+    borderRadius: 18,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
   },
-  calDotsRow: { flexDirection: 'row', gap: 3 },
   calDay: { fontFamily: FONT.regular, fontSize: 14 },
-  calDayToday: { fontFamily: FONT.bold },
-  // Angka tanggal di atas foto: putih tebal + bayangan gelap.
-  calDayPhoto: {
-    color: '#fff',
-    fontFamily: FONT.bold,
-    fontSize: 15,
-    textShadowColor: 'rgba(3,25,91,0.85)',
-    textShadowOffset: { height: 1, width: 0 },
-    textShadowRadius: 3,
-  },
-  calDots: { flexDirection: 'row', gap: 3, height: 8, marginTop: 1 },
+  calDayBold: { fontFamily: FONT.bold },
+  calDots: { flexDirection: 'row', gap: 3, height: 8, marginTop: 2 },
   calDot: { borderRadius: 3, height: 6, width: 6 },
   calLegend: { fontFamily: FONT.regular, fontSize: 11, lineHeight: 16, marginTop: 12 },
-  weekStrip: { flexDirection: 'row', gap: 6 },
-  weekCell: {
-    alignItems: 'center',
-    borderRadius: 14,
-    flex: 1,
-    height: 76,
-    justifyContent: 'center',
-    overflow: 'hidden',
-    paddingVertical: 8,
-  },
-  weekDayName: { fontFamily: FONT.bold, fontSize: 11 },
-  weekDayNum: { fontFamily: FONT.bold, fontSize: 16, marginTop: 2 },
   modalTitle: { fontSize: 17, fontFamily: FONT.bold, marginBottom: 12 },
   modalSub: { fontFamily: FONT.regular, fontSize: 13, marginBottom: 12 },
   dayAgendaRow: {
@@ -982,7 +805,6 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 10,
   },
-  dayAgendaPhoto: { borderRadius: 10, height: 48, width: 48 },
   confirmRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
   confirmButton: {
     alignItems: 'center',
@@ -1007,29 +829,15 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   catButtonText: { fontSize: 12, fontFamily: FONT.bold },
-  photoButton: {
+  deleteAgendaButton: {
     alignItems: 'center',
-    borderRadius: 12,
-    borderStyle: 'dashed',
-    borderWidth: 1,
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
     justifyContent: 'center',
-    paddingVertical: 14,
+    marginTop: 16,
+    paddingVertical: 8,
   },
-  photoButtonText: { fontFamily: FONT.bold, fontSize: 13 },
-  photoPreview: { alignItems: 'center', marginBottom: 4 },
-  photoPreviewImg: { borderRadius: 14, height: 140, width: '100%' },
-  photoRemove: {
-    alignItems: 'center',
-    borderRadius: 999,
-    height: 28,
-    justifyContent: 'center',
-    position: 'absolute',
-    right: 8,
-    top: 8,
-    width: 28,
-  },
+  deleteAgendaText: { fontSize: 13, fontFamily: FONT.bold },
   tableHead: {
     borderTopLeftRadius: 12,
     borderTopRightRadius: 12,
