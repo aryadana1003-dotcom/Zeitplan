@@ -26,6 +26,12 @@ export interface AgendaItem {
   start: string; // "HH:MM"
   end: string; // "HH:MM"
   location?: string;
+  /**
+   * Tanggal spesifik "YYYY-MM-DD" bila agenda dibuat dari kalender
+   * (menekan tanggal). Bila kosong, agenda berulang tiap minggu
+   * di hari `day`.
+   */
+  date?: string;
 }
 
 export interface Subtask {
@@ -55,6 +61,13 @@ export interface NoteItem {
   body: string;
   topic: string;
   updatedAt: string;
+  /** true bila catatan dikunci dengan pola */
+  locked?: boolean;
+  /**
+   * Bila terisi ("YYYY-MM-DD"), catatan ada di Sampah sejak tanggal itu.
+   * Sampah dibersihkan otomatis setelah 30 hari.
+   */
+  deletedAt?: string | null;
 }
 
 export interface ZeitplanState {
@@ -65,4 +78,33 @@ export interface ZeitplanState {
   /** Daftar tanggal "YYYY-MM-DD" di mana >= 1 tugas selesai */
   completedDates: string[];
   seededAt: string | null;
+}
+
+/**
+ * Info akun yang tersimpan lokal (AsyncStorage, kunci `@zeitplan/account`).
+ * Tidak ada server: data akun hanya ada di HP ini.
+ */
+export interface AccountInfo {
+  /** 'google' = login Google, 'guest' = masuk tanpa akun */
+  mode: 'guest' | 'google';
+  /** Nama tampilan (dari Google, atau nama yang diisi tamu) */
+  name: string;
+  /** Email Google; null untuk tamu */
+  email: string | null;
+  /** Foto profil: URL foto Google, atau URI file lokal dari galeri */
+  photoUri: string | null;
+  /** ID pengguna Google (sub); null untuk tamu */
+  googleId: string | null;
+  /** ISO timestamp perubahan username terakhir; null bila belum pernah */
+  usernameChangedAt: string | null;
+  /** Hash pola kunci catatan (FNV-1a + salt); null bila belum dibuat */
+  patternHash: string | null;
+  /** true bila permintaan izin notifikasi sudah pernah ditampilkan */
+  notifPrompted: boolean;
+  /** true bila user mengizinkan notifikasi */
+  notifGranted: boolean;
+  /** true bila user mau diingatkan saat ada pembaruan aplikasi */
+  updateNotifications: boolean;
+  /** true bila tombol "Jadwal bersama" diuji/ditampilkan di layar Jadwal */
+  sharedScheduleEnabled: boolean;
 }
