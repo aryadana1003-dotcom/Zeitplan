@@ -6,7 +6,9 @@ export type Category =
   | 'Belajar'
   | 'Pribadi'
   | 'Keluarga'
-  | 'Komunitas';
+  | 'Komunitas'
+  | 'Olahraga'
+  | 'Liburan';
 
 export const CATEGORY_COLORS: Record<Category, string> = {
   Kerja: '#2668E8',
@@ -15,6 +17,8 @@ export const CATEGORY_COLORS: Record<Category, string> = {
   Pribadi: '#FFC531',
   Keluarga: '#EF4444',
   Komunitas: '#0EA5E9',
+  Olahraga: '#EA580C',
+  Liburan: '#DB2777',
 };
 
 export interface AgendaItem {
@@ -34,8 +38,9 @@ export interface AgendaItem {
   date?: string;
   /**
    * Foto agenda (URI lokal dari galeri, dipilih saat menambah agenda).
-   * Bila ada, foto tampil di sel tanggal kalender dan di daftar agenda.
-   * Bila kosong, agenda tampil hanya dengan teks.
+   * TIDAK LAGI dipakai sejak revisi 2026-12-07: foto tidak ditampilkan
+   * di mana pun di layar Jadwal. Field dipertahankan supaya data lama
+   * yang sudah tersimpan tidak rusak; nilai baru tidak pernah ditulis.
    */
   photoUri?: string;
 }
