@@ -25,7 +25,14 @@ import {
   X,
 } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
-import { hashPattern, verifyPattern } from '../lib/pattern';
+import {
+  getSecurityQuestion,
+  hashPattern,
+  hashSecurityAnswer,
+  SECURITY_QUESTIONS,
+  verifyPattern,
+  verifySecurityAnswer,
+} from '../lib/pattern';
 import { formatDateShort } from '../lib/dates';
 import type { NoteItem } from '../types';
 import {
@@ -100,6 +107,7 @@ export default function NotesScreen({
     updateNote,
     setPatternHash,
     setLockPatternHash,
+    setLockSecurity,
   } = useZeitplan();
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -115,6 +123,25 @@ export default function NotesScreen({
   const [unlockedIds, setUnlockedIds] = useState<Set<string>>(new Set());
   const [lockedPageUnlocked, setLockedPageUnlocked] = useState(false);
   const pendingActionRef = useRef<PendingPatternAction | null>(null);
+  /**
+   * Alur pemulihan pola (revisi 2026-12-08): pop-up "Ambil kata
+   * sandi" (jawab pertanyaan keamanan) + halaman "Pilih pertanyaan
+   * keamanan" (saat pertama kali membuat pola, atau setelah reset).
+   */
+  const [securityModal, setSecurityModal] = useState<
+    null | { kind: 'recover' } | { kind: 'setup' }
+  >(null);
+  const [securityAnswer, setSecurityAnswer] = useState('');
+  const [securityError, setSecurityError] = useState('');
+  const [selectedQuestionId, setSelectedQuestionId] = useState<string>(
+    SECURITY_QUESTIONS[0].id,
+  );
+  /** Tawaran satu kali per sesi untuk mengatur pertanyaan keamanan
+   *  (bila user lama sudah punya pola tapi belum punya pertanyaan). */
+  const recoveryOfferedRef = useRef(false);
+  /** 'setup' = setelah pola baru dibuat, lanjut ke halaman pilih
+   *  pertanyaan keamanan (dipakai alur reset lewat "Lupa sandi?"). */
+  const afterCreateRef = useRef<'setup' | null>(null);
 
   const selectMode = selectedIds.size > 0;
 
@@ -207,20 +234,128 @@ export default function NotesScreen({
     if (!patternRequest) return;
     if (patternRequest.mode === 'create') {
       // Buat pola TUNGGAL baru: simpan di state (dan di akun sebagai
-      // cadangan migrasi), lalu jalankan aksi yang menunggu.
+      // cadangan migrasi). Setelah pola dibuat, user LANGSUNG masuk ke
+      // halaman "Pilih pertanyaan keamanan" (bila belum ada pertanyaan
+      // yang tersimpan, atau bila pola dibuat ulang lewat "Lupa
+      // sandi?") — aksi yang menunggu baru jalan setelah itu.
       const hash = hashPattern(dots);
       setLockPatternHash(hash);
       setPatternHash(hash);
       setPatternRequest(null);
+      const needsSetup =
+        afterCreateRef.current === 'setup' ||
+        !state.lockSecurityQuestionId ||
+        !state.lockSecurityAnswerHash;
+      afterCreateRef.current = null;
+      if (needsSetup) {
+        setSelectedQuestionId(state.lockSecurityQuestionId ?? SECURITY_QUESTIONS[0].id);
+        setSecurityAnswer('');
+        setSecurityError('');
+        setSecurityModal({ kind: 'setup' });
+        return;
+      }
       runPendingAction();
       return;
     }
     if (verifyPattern(dots, lockHash)) {
       setPatternRequest(null);
       runPendingAction();
+      // User lama yang sudah punya pola tapi BELUM punya pertanyaan
+      // keamanan: tawarkan SATU KALI per sesi untuk mengaturnya.
+      if (
+        !state.lockSecurityQuestionId ||
+        !state.lockSecurityAnswerHash
+      ) {
+        if (!recoveryOfferedRef.current) {
+          recoveryOfferedRef.current = true;
+          Alert.alert(
+            'Atur pertanyaan keamanan?',
+            'Supaya polamu bisa dipulihkan bila lupa, atur satu pertanyaan keamanan sekarang.',
+            [
+              { text: 'Nanti', style: 'cancel' },
+              {
+                text: 'Atur sekarang',
+                onPress: () => {
+                  setSelectedQuestionId(SECURITY_QUESTIONS[0].id);
+                  setSecurityAnswer('');
+                  setSecurityError('');
+                  setSecurityModal({ kind: 'setup' });
+                },
+              },
+            ],
+          );
+        }
+      }
     } else {
       Alert.alert('Pola salah', 'Pola yang dimasukkan tidak cocok. Coba lagi.');
     }
+  };
+
+  /** "Lupa sandi?" di pop-up pola: masuk ke halaman Ambil kata sandi. */
+  const onForgotPassword = () => {
+    const q = getSecurityQuestion(state.lockSecurityQuestionId);
+    if (!q || !state.lockSecurityAnswerHash) {
+      // Jujur: belum ada pertanyaan pemulihan yang diatur, jadi tidak
+      // ada yang bisa dijawab — pop-up pola dibiarkan terbuka supaya
+      // user bisa mencoba polanya lagi.
+      Alert.alert(
+        'Belum ada pertanyaan pemulihan',
+        'Kamu belum mengatur pertanyaan keamanan untuk pola ini. Buka catatan dengan polamu, lalu atur pertanyaan keamanan supaya pola bisa dipulihkan bila lupa.',
+      );
+      return;
+    }
+    // Tutup pop-up pola TANPA menghapus aksi yang menunggu (aksi itu
+    // tetap jalan setelah pola baru dibuat).
+    setPatternRequest(null);
+    setSecurityAnswer('');
+    setSecurityError('');
+    setSecurityModal({ kind: 'recover' });
+  };
+
+  /** Jawaban pertanyaan keamanan di halaman "Ambil kata sandi". */
+  const submitRecoveryAnswer = () => {
+    if (!verifySecurityAnswer(securityAnswer, state.lockSecurityAnswerHash ?? null)) {
+      setSecurityError('Jawaban tidak cocok. Coba lagi.');
+      return;
+    }
+    setSecurityModal(null);
+    setSecurityAnswer('');
+    setSecurityError('');
+    // Jawaban benar → izinkan membuat pola baru; setelah pola baru
+    // dibuat, pilih pertanyaan keamanan lagi, lalu jalankan aksi yang
+    // menunggu (pendingActionRef masih terisi dari requestPattern).
+    afterCreateRef.current = 'setup';
+    requestPattern(
+      'create',
+      'Buat pola baru',
+      pendingActionRef.current ?? { kind: 'enter-locked' },
+    );
+  };
+
+  /** Simpan pertanyaan keamanan yang dipilih + jawabannya. */
+  const submitSecuritySetup = () => {
+    const answer = securityAnswer.trim();
+    if (answer.length < 2) {
+      setSecurityError('Jawaban minimal 2 karakter.');
+      return;
+    }
+    setLockSecurity(selectedQuestionId, hashSecurityAnswer(answer));
+    setSecurityModal(null);
+    setSecurityAnswer('');
+    setSecurityError('');
+    // Aksi yang menunggu (mis. masuk ke Catatan terkunci) jalan
+    // setelah pertanyaan tersimpan; bila tidak ada aksi yang menunggu
+    // (tawaran satu kali setelah verifikasi), tidak terjadi apa-apa.
+    runPendingAction();
+  };
+
+  /** Batal di halaman pilih pertanyaan keamanan: pola sudah tersimpan,
+   *  jadi aksi yang menunggu tetap dijalankan tanpa pertanyaan. */
+  const cancelSecuritySetup = () => {
+    setSecurityModal(null);
+    setSecurityAnswer('');
+    setSecurityError('');
+    runPendingAction();
   };
 
   // --- Navigasi drawer / halaman ---
@@ -236,6 +371,10 @@ export default function NotesScreen({
   const goToLockedPage = () => {
     setDrawerOpen(false);
     clearSelection();
+    // Bila SUDAH berada di halaman Catatan terkunci, pop-up pola TIDAK
+    // BOLEH muncul lagi (bug 2026-12-08) — cukup tutup drawer.
+    // Pop-up hanya muncul bila masuk ke halaman Terkunci dari halaman lain.
+    if (view === 'locked' && lockedPageUnlocked) return;
     if (!lockHash) {
       requestPattern('create', 'Buat pola kunci', { kind: 'enter-locked' });
       return;
@@ -697,8 +836,122 @@ export default function NotesScreen({
               pendingActionRef.current = null;
               setPatternRequest(null);
             }}
+            onForgotPassword={
+              patternRequest.mode === 'verify' ? onForgotPassword : undefined
+            }
           />
         ) : null}
+      </CenteredModal>
+
+      {/* Halaman "Ambil kata sandi": jawab 1 pertanyaan keamanan yang
+          sudah dipilih saat membuat pola. Jawaban benar → buat pola baru. */}
+      <CenteredModal
+        visible={securityModal?.kind === 'recover'}
+        onClose={() => {
+          setSecurityModal(null);
+          setSecurityAnswer('');
+          setSecurityError('');
+        }}>
+        <Text style={[styles.modalTitle, { color: theme.text }]}>Ambil kata sandi</Text>
+        <Text style={[styles.modalSub, { color: theme.muted }]}>
+          Jawab pertanyaan keamanan yang kamu pilih saat membuat pola.
+        </Text>
+        <Text style={[styles.securityQuestion, { color: theme.text }]}>
+          {getSecurityQuestion(state.lockSecurityQuestionId)?.text ?? ''}
+        </Text>
+        <TextInput
+          style={[styles.securityInput, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
+          placeholder="Jawabanmu"
+          placeholderTextColor={theme.muted}
+          value={securityAnswer}
+          onChangeText={(v) => {
+            setSecurityAnswer(v);
+            setSecurityError('');
+          }}
+          autoCapitalize="none"
+        />
+        {securityError ? (
+          <Text style={[styles.securityError, { color: theme.danger }]}>{securityError}</Text>
+        ) : null}
+        <View style={styles.securityRow}>
+          <TouchableOpacity
+            style={[styles.securityButton, { backgroundColor: theme.chipBg }]}
+            onPress={() => {
+              setSecurityModal(null);
+              setSecurityAnswer('');
+              setSecurityError('');
+            }}>
+            <Text style={[styles.securityButtonText, { color: theme.text }]}>Batal</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.securityButton, { backgroundColor: BLUE, flex: 1 }]}
+            onPress={submitRecoveryAnswer}>
+            <Text style={[styles.securityButtonText, { color: '#fff' }]}>Periksa jawaban</Text>
+          </TouchableOpacity>
+        </View>
+      </CenteredModal>
+
+      {/* Halaman "Pilih pertanyaan keamanan": 5 pertanyaan dasar, pilih
+          SATU lalu isi jawabannya, lalu Simpan. Muncul langsung setelah
+          pola baru dibuat, atau saat mengatur pertanyaan untuk pertama kali. */}
+      <CenteredModal visible={securityModal?.kind === 'setup'} onClose={cancelSecuritySetup}>
+        <Text style={[styles.modalTitle, { color: theme.text }]}>Pilih pertanyaan keamanan</Text>
+        <Text style={[styles.modalSub, { color: theme.muted }]}>
+          Pilih satu pertanyaan dan isi jawabannya. Jawaban ini dipakai
+          untuk memulihkan polamu bila kamu lupa.
+        </Text>
+        {SECURITY_QUESTIONS.map((q) => {
+          const selected = selectedQuestionId === q.id;
+          return (
+            <TouchableOpacity
+              key={q.id}
+              style={[
+                styles.securityOption,
+                {
+                  backgroundColor: selected ? theme.chipBg : 'transparent',
+                  borderColor: selected ? BLUE : theme.border,
+                },
+              ]}
+              onPress={() => setSelectedQuestionId(q.id)}>
+              <View
+                style={[
+                  styles.radioDot,
+                  {
+                    borderColor: selected ? BLUE : theme.border,
+                    backgroundColor: selected ? BLUE : 'transparent',
+                  },
+                ]}
+              />
+              <Text style={[styles.securityOptionText, { color: theme.text }]}>{q.text}</Text>
+            </TouchableOpacity>
+          );
+        })}
+        <TextInput
+          style={[styles.securityInput, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.text }]}
+          placeholder="Jawabanmu"
+          placeholderTextColor={theme.muted}
+          value={securityAnswer}
+          onChangeText={(v) => {
+            setSecurityAnswer(v);
+            setSecurityError('');
+          }}
+          autoCapitalize="none"
+        />
+        {securityError ? (
+          <Text style={[styles.securityError, { color: theme.danger }]}>{securityError}</Text>
+        ) : null}
+        <View style={styles.securityRow}>
+          <TouchableOpacity
+            style={[styles.securityButton, { backgroundColor: theme.chipBg }]}
+            onPress={cancelSecuritySetup}>
+            <Text style={[styles.securityButtonText, { color: theme.text }]}>Batal</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.securityButton, { backgroundColor: BLUE, flex: 1 }]}
+            onPress={submitSecuritySetup}>
+            <Text style={[styles.securityButtonText, { color: '#fff' }]}>Simpan</Text>
+          </TouchableOpacity>
+        </View>
       </CenteredModal>
     </View>
   );
@@ -741,13 +994,20 @@ const styles = StyleSheet.create({
   trashActionText: { fontSize: 12, fontFamily: FONT.bold },
   topicRow: { marginBottom: 4 },
   topicButton: {
+    alignItems: 'center',
     borderRadius: 999,
     borderWidth: 1,
+    justifyContent: 'center',
     marginRight: 8,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  topicText: { fontFamily: FONT.bold },
+  topicText: {
+    fontFamily: FONT.bold,
+    fontSize: 14,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
   noteCard: {
     borderRadius: 16,
@@ -840,4 +1100,36 @@ const styles = StyleSheet.create({
   drawerItemText: { flex: 1, fontSize: 15, fontFamily: FONT.bold },
   drawerBadge: { fontSize: 13, fontFamily: FONT.bold },
   drawerHint: { fontFamily: FONT.regular, fontSize: 12, marginTop: 16 },
+  /** Pop-up pemulihan pola (Ambil kata sandi / Pilih pertanyaan). */
+  modalTitle: { fontSize: 17, fontFamily: FONT.bold, marginBottom: 6 },
+  modalSub: { fontFamily: FONT.regular, fontSize: 13, lineHeight: 19, marginBottom: 12 },
+  securityQuestion: { fontSize: 16, fontFamily: FONT.bold, marginBottom: 12 },
+  securityOption: {
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  radioDot: { borderRadius: 999, borderWidth: 2, height: 18, width: 18 },
+  securityOptionText: { flex: 1, fontSize: 14, fontFamily: FONT.bold },
+  securityInput: {
+    borderRadius: 10,
+    borderWidth: 1,
+    marginTop: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  securityError: { fontFamily: FONT.regular, fontSize: 13, marginTop: 8, textAlign: 'center' },
+  securityRow: { flexDirection: 'row', gap: 10, marginTop: 16 },
+  securityButton: {
+    alignItems: 'center',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  securityButtonText: { fontSize: 14, fontFamily: FONT.bold },
 });
