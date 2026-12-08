@@ -1,16 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { Info, LayoutGrid, RefreshCw } from 'lucide-react-native';
+import { Info, LayoutGrid } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, useZeitplan } from '../lib/store';
-import { BLUE, Card, FONT, PrimaryButton, SubPageHeader } from '../components/ui';
-import { getWidgetPreview, refreshWidgetData } from '../lib/widgetData';
+import { BLUE, Card, FONT, SubPageHeader } from '../components/ui';
+import { getWidgetPreview } from '../lib/widgetData';
 
 /**
  * Pengaturan widget layar beranda Android.
@@ -18,7 +17,11 @@ import { getWidgetPreview, refreshWidgetData } from '../lib/widgetData';
  * Menampilkan pratinjau widget (tampilan yang sama dengan widget asli:
  * kartu gelap solid + tanggal hari ini + 3 upcoming), penjelasan jujur
  * bahwa widget hanya berfungsi di APK hasil build (bukan di Expo Go),
- * langkah menambahkannya, dan tombol untuk memperbarui data widget.
+ * dan langkah menambahkannya.
+ *
+ * Data widget ditulis OTOMATIS setiap kali agenda/tugas berubah
+ * (efek di Shell App.tsx, debounce 800ms) — tombol manual
+ * "Perbarui data widget" dihapus atas permintaan arya (2026-12-08).
  *
  * Halaman ini belum di-wire ke Pengaturan / app.json — induk yang
  * mendaftarkan plugin dan navigasinya.
@@ -26,34 +29,8 @@ import { getWidgetPreview, refreshWidgetData } from '../lib/widgetData';
 export default function WidgetScreen({ onBack }: { onBack: () => void }) {
   const { state } = useZeitplan();
   const { theme } = useTheme();
-  const [busy, setBusy] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   const preview = useMemo(() => getWidgetPreview(state), [state]);
-
-  const handleRefresh = async () => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await refreshWidgetData(state);
-      setLastUpdated(new Date());
-      Alert.alert(
-        'Data widget diperbarui',
-        'Widget layar beranda akan menampilkan jadwal terbaru saat Android me-refresh-nya (paling cepat 30 menit).',
-      );
-    } catch (e) {
-      Alert.alert(
-        'Gagal memperbarui data widget',
-        e instanceof Error ? e.message : 'Terjadi kesalahan tak terduga.',
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const lastUpdatedLabel = lastUpdated
-    ? `Terakhir diperbarui: ${String(lastUpdated.getHours()).padStart(2, '0')}:${String(lastUpdated.getMinutes()).padStart(2, '0')}`
-    : 'Belum pernah diperbarui di sesi ini.';
 
   return (
     <View style={[styles.root, { backgroundColor: theme.bg }]}>
@@ -79,7 +56,7 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
           </Text>
           {preview.items.length === 0 ? (
             <Text style={styles.widgetEmpty}>
-              Belum ada acara berikutnya. Tambah agenda atau tugas, lalu perbarui data widget.
+              Belum ada acara berikutnya. Tambah agenda atau tugas — data widget terbarui otomatis.
             </Text>
           ) : (
             preview.items.map((item) => (
@@ -110,10 +87,10 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
             hasil `eas build` (development / preview build).
           </Text>
           <Text style={[styles.body, { color: theme.muted }]}>
-            Data widget diperbarui paling cepat tiap 30 menit oleh Android,
-            dan setiap kali kamu menekan tombol &quot;Perbarui data
-            widget&quot; di bawah. Jadi perubahan jadwal tidak langsung
-            terlihat di widget sebelum salah satu dari keduanya terjadi.
+            Data widget ditulis otomatis setiap kali jadwal atau tugasmu
+            berubah, dan Android me-refresh tampilan widget paling cepat
+            tiap 30 menit. Jadi perubahan jadwal terlihat di widget
+            paling lambat 30 menit setelah kamu mengubahnya.
           </Text>
         </Card>
 
@@ -126,7 +103,7 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
           </View>
           {[
             'Pasang APK Zeitplan hasil build (bukan Expo Go), lalu buka aplikasi sekali.',
-            'Tekan tombol "Perbarui data widget" di bawah supaya widget punya data terbaru.',
+            'Ubah jadwal atau tugas di aplikasi — data widget terbarui otomatis.',
             'Tekan lama area kosong di layar beranda, lalu pilih Widget.',
             'Cari Zeitplan di daftar widget, lalu seret widget-nya ke layar beranda.',
             'Ketuk widget kapan saja untuk membuka aplikasi Zeitplan.',
@@ -140,15 +117,6 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
           ))}
         </Card>
 
-        <PrimaryButton
-          label={busy ? 'Memperbarui…' : 'Perbarui data widget'}
-          onPress={handleRefresh}
-          disabled={busy}
-          icon={<RefreshCw size={18} color="#fff" />}
-        />
-        <Text style={[styles.updatedNote, { color: theme.muted }]}>
-          {lastUpdatedLabel}
-        </Text>
         <View style={{ height: 24 }} />
       </ScrollView>
     </View>
