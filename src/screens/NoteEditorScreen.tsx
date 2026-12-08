@@ -15,10 +15,10 @@ import {
   View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { GripVertical, ImagePlus, Lock, Trash2, Unlock, X } from 'lucide-react-native';
+import { Check, ImagePlus, Lock, Trash2, Unlock, X } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
 import { hashPattern } from '../lib/pattern';
-import { CenteredModal, FONT, PrimaryButton, SubPageHeader } from '../components/ui';
+import { BLUE, CenteredModal, FONT, SubPageHeader } from '../components/ui';
 import PatternLock from '../components/PatternLock';
 import type { NoteBlock, NoteItem } from '../types';
 import { blocksToBody, blocksToPhotos, noteBlockId, noteBlocks } from '../types';
@@ -32,9 +32,17 @@ import { blocksToBody, blocksToPhotos, noteBlockId, noteBlocks } from '../types'
  * bisa DITAHAN (long-press ~260ms) lalu DIGESER vertikal; saat
  * dilepaskan, blok gambar pindah ke posisi blok/baris tempat ia
  * dilepaskan (ada garis penanda posisi lepas). Urutan blok disimpan ke
- * store saat tombol "Simpan catatan" ditekan — beserta `body` (gabungan
- * teks) dan `photos` (daftar URI gambar) yang diturunkan dari blok,
- * supaya pencarian & cuplikan di layar Catatan tetap jalan.
+ * store saat tombol Simpan ditekan — beserta `body` (gabungan teks)
+ * dan `photos` (daftar URI gambar) yang diturunkan dari blok, supaya
+ * pencarian & cuplikan di layar Catatan tetap jalan.
+ *
+ * Revisi 2026-12-08 (rombakan layar Catatan, ala Catatan Android):
+ * editor FULL-BLEED — tidak ada lagi kartu/bingkai untuk isi catatan;
+ * judul, topik dan teks diketik langsung di halaman, dan gambar tampil
+ * LEBAR PENUH layar (tanpa radius, tanpa kartu). Tombol Simpan, Kunci
+ * dan Hapus kini tombol IKON saja (bukan tombol besar berlabel).
+ * Kunci memakai pola TUNGGAL untuk semua catatan terkunci
+ * (`state.lockPatternHash`).
  *
  * Catatan lama (tanpa `blocks`) dimigrasikan otomatis saat dibuka:
  * `body` jadi satu blok teks, foto-foto lama jadi blok gambar di akhir.
@@ -46,8 +54,16 @@ export default function NoteEditorScreen({
   note: NoteItem | null;
   onBack: () => void;
 }) {
-  const { account, addNote, updateNote, deleteNote, toggleNoteLock, setPatternHash } =
-    useZeitplan();
+  const {
+    state,
+    account,
+    addNote,
+    updateNote,
+    deleteNote,
+    toggleNoteLock,
+    setPatternHash,
+    setLockPatternHash,
+  } = useZeitplan();
   const { theme } = useTheme();
   const [title, setTitle] = useState(note?.title ?? '');
   const [topic, setTopic] = useState(note?.topic ?? '');
@@ -56,6 +72,10 @@ export default function NoteEditorScreen({
   );
   const [brokenPhotos, setBrokenPhotos] = useState<Set<string>>(new Set());
   const [patternOpen, setPatternOpen] = useState(false);
+
+  // Pola kunci TUNGGAL: hash di state, dengan `account.patternHash`
+  // sebagai cadangan selama masa migrasi (lihat store.tsx).
+  const lockHash = state.lockPatternHash ?? account?.patternHash ?? null;
 
   // --- Drag & drop gambar ---
   // Blok gambar diaktifkan dengan long-press; PanResponder di tiap
@@ -74,12 +94,6 @@ export default function NoteEditorScreen({
   // Posisi tiap blok (y + tinggi, relatif terhadap wadah blok) —
   // dipakai menghitung posisi lepas saat drag.
   const layoutsRef = useRef(new Map<string, { y: number; height: number }>());
-
-  const inputStyle = {
-    backgroundColor: theme.inputBg,
-    borderColor: theme.border,
-    color: theme.text,
-  };
 
   const setActiveBlock = (id: string) => {
     activeBlockRef.current = id;
@@ -242,7 +256,7 @@ export default function NoteEditorScreen({
       toggleNoteLock(note.id, false);
       return;
     }
-    if (!account?.patternHash) {
+    if (!lockHash) {
       setPatternOpen(true);
       return;
     }
@@ -251,7 +265,11 @@ export default function NoteEditorScreen({
 
   const onPatternComplete = (dots: number[]) => {
     if (!note) return;
-    setPatternHash(hashPattern(dots));
+    // Pola TUNGGAL: simpan hash-nya di state (dan tetap di akun
+    // sebagai cadangan migrasi), lalu kunci catatan ini.
+    const hash = hashPattern(dots);
+    setLockPatternHash(hash);
+    setPatternHash(hash);
     toggleNoteLock(note.id, true);
     setPatternOpen(false);
     Alert.alert('Catatan dikunci', 'Catatan ini sekarang terkunci dengan polamu.');
@@ -298,22 +316,24 @@ export default function NoteEditorScreen({
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           scrollEnabled={scrollEnabled}>
+          {/* Judul & topik: diketik langsung di halaman (full-bleed,
+              tanpa kartu/bingkai). */}
           <TextInput
-            style={[styles.input, inputStyle]}
+            style={[styles.titleInput, { color: theme.text }]}
             placeholder="Judul catatan"
             placeholderTextColor={theme.muted}
             value={title}
             onChangeText={setTitle}
           />
           <TextInput
-            style={[styles.input, inputStyle]}
+            style={[styles.topicInput, { color: theme.muted }]}
             placeholder="Topik (contoh: Belajar, Proyek)"
             placeholderTextColor={theme.muted}
             value={topic}
             onChangeText={setTopic}
           />
 
-          {/* Toolbar: tombol berikon untuk tambah gambar. Gambar disisipkan
+          {/* Toolbar: tombol IKON tambah gambar. Gambar disisipkan
               setelah blok teks yang terakhir disentuh (atau di akhir). */}
           <View style={styles.toolbar}>
             <TouchableOpacity
@@ -321,21 +341,22 @@ export default function NoteEditorScreen({
               onPress={pickPhotos}
               accessibilityLabel="Tambah gambar">
               <ImagePlus size={20} color={theme.accent} />
-              <Text style={[styles.toolButtonText, { color: theme.accent }]}>Tambah gambar</Text>
             </TouchableOpacity>
           </View>
           <Text style={[styles.dragHint, { color: theme.muted }]}>
             Tahan gambar lalu geser ke atas/bawah untuk memindahkan posisinya di dalam catatan.
           </Text>
 
-          {/* Isi catatan: urutan blok teks & gambar yang menyatu. */}
+          {/* Isi catatan: urutan blok teks & gambar yang menyatu,
+              full-bleed — teks menempel ke tepi dengan padding 16,
+              gambar selebar layar tanpa kartu. */}
           <View style={styles.blocksContainer}>
             {blocks.map((block) => {
               if (block.type === 'text') {
                 return (
                   <TextInput
                     key={block.id}
-                    style={[styles.input, styles.bodyInput, inputStyle]}
+                    style={[styles.bodyInput, { color: theme.text }]}
                     placeholder="Tulis catatanmu di sini..."
                     placeholderTextColor={theme.muted}
                     value={block.text}
@@ -389,17 +410,14 @@ export default function NoteEditorScreen({
                           }
                         />
                       </TouchableOpacity>
-                      <View style={styles.imageBar}>
-                        <GripVertical size={16} color={theme.muted} />
-                        <Text style={[styles.imageBarText, { color: theme.muted }]}>
-                          Tahan & geser untuk memindah
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() => removeBlock(block.id)}
-                          accessibilityLabel="Hapus gambar">
-                          <X size={16} color={theme.danger} />
-                        </TouchableOpacity>
-                      </View>
+                      {/* Tombol hapus gambar: ikon X kecil di sudut
+                          kanan atas gambar. */}
+                      <TouchableOpacity
+                        style={styles.imageDelete}
+                        onPress={() => removeBlock(block.id)}
+                        accessibilityLabel="Hapus gambar">
+                        <X size={16} color="#fff" />
+                      </TouchableOpacity>
                     </View>
                   )}
                 </View>
@@ -430,37 +448,40 @@ export default function NoteEditorScreen({
             ) : null}
           </View>
 
-          <View style={{ marginTop: 16 }}>
-            <PrimaryButton label="Simpan catatan" onPress={save} />
+          {/* Aksi editor: tombol IKON saja (Simpan / Kunci / Hapus). */}
+          <View style={styles.editorActions}>
+            {note ? (
+              <>
+                <TouchableOpacity
+                  style={[styles.iconButton, { backgroundColor: theme.chipBg }]}
+                  onPress={onLockPress}
+                  accessibilityLabel={note.locked ? 'Buka kunci catatan' : 'Kunci catatan dengan pola'}>
+                  {note.locked ? (
+                    <Unlock size={20} color={theme.accent} />
+                  ) : (
+                    <Lock size={20} color={theme.accent} />
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.iconButton, { backgroundColor: '#FEE2E2' }]}
+                  onPress={confirmDelete}
+                  accessibilityLabel="Hapus catatan">
+                  <Trash2 size={20} color={theme.danger} />
+                </TouchableOpacity>
+              </>
+            ) : null}
+            <TouchableOpacity
+              style={[styles.iconButton, { backgroundColor: BLUE }]}
+              onPress={save}
+              accessibilityLabel="Simpan catatan">
+              <Check size={22} color="#fff" />
+            </TouchableOpacity>
           </View>
-
-          {note ? (
-            <View style={styles.editorActions}>
-              <TouchableOpacity
-                style={[styles.editorAction, { backgroundColor: theme.chipBg }]}
-                onPress={onLockPress}>
-                {note.locked ? (
-                  <Unlock size={16} color={theme.accent} />
-                ) : (
-                  <Lock size={16} color={theme.accent} />
-                )}
-                <Text style={[styles.editorActionText, { color: theme.text }]}>
-                  {note.locked ? 'Buka kunci' : 'Kunci dengan pola'}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.editorAction, { backgroundColor: '#FEE2E2' }]}
-                onPress={confirmDelete}>
-                <Trash2 size={16} color={theme.danger} />
-                <Text style={[styles.editorActionText, { color: theme.danger }]}>Hapus</Text>
-              </TouchableOpacity>
-            </View>
-          ) : null}
           <View style={{ height: 24 }} />
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* Buat pola kunci (bila akun belum punya pola) */}
+      {/* Buat pola kunci (bila belum ada pola tunggal) */}
       <CenteredModal visible={patternOpen} onClose={() => setPatternOpen(false)}>
         <PatternLock
           mode="create"
@@ -497,48 +518,69 @@ function cleanBlocks(blocks: NoteBlock[]): NoteBlock[] {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { flex: 1, paddingHorizontal: 16 },
-  input: {
-    borderRadius: 10,
-    borderWidth: 1,
-    marginBottom: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+  scroll: { flex: 1 },
+  /** Judul & topik full-bleed: tanpa latar/bingkai, langsung di halaman. */
+  titleInput: {
+    fontFamily: FONT.bold,
+    fontSize: 20,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 2,
   },
-  bodyInput: { minHeight: 120, textAlignVertical: 'top' },
-  toolbar: { flexDirection: 'row', marginBottom: 6 },
+  topicInput: {
+    fontFamily: FONT.regular,
+    fontSize: 13,
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
+  toolbar: { flexDirection: 'row', paddingHorizontal: 16, marginBottom: 6 },
   toolButton: {
     alignItems: 'center',
-    borderRadius: 10,
+    borderRadius: 999,
     borderWidth: 1,
-    flexDirection: 'row',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
   },
-  toolButtonText: { fontSize: 13, fontFamily: FONT.bold },
-  dragHint: { fontFamily: FONT.regular, fontSize: 12, lineHeight: 17, marginBottom: 10 },
+  dragHint: {
+    fontFamily: FONT.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: 10,
+    paddingHorizontal: 16,
+  },
   blocksContainer: { position: 'relative' },
-  imageBlock: { marginBottom: 10 },
-  blockImage: { borderRadius: 12, height: 200, width: '100%' },
-  imageBar: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 4,
-    justifyContent: 'space-between',
-    marginTop: 6,
-    paddingHorizontal: 2,
+  /** Isi teks full-bleed: tanpa latar/bingkai, menempel ke tepi halaman. */
+  bodyInput: {
+    fontFamily: FONT.regular,
+    fontSize: 15,
+    lineHeight: 21,
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    textAlignVertical: 'top',
   },
-  imageBarText: { flex: 1, fontFamily: FONT.regular, fontSize: 12 },
+  /** Gambar full-bleed: selebar layar, tanpa radius/kartu. */
+  imageBlock: { marginBottom: 10 },
+  blockImage: { height: 260, width: '100%' },
+  imageDelete: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: 999,
+    height: 30,
+    justifyContent: 'center',
+    position: 'absolute',
+    right: 10,
+    top: 10,
+    width: 30,
+  },
   imagePlaceholder: {
-    borderRadius: 12,
     borderStyle: 'dashed',
     borderWidth: 2,
-    height: 200,
+    height: 260,
   },
   imageBroken: {
     alignItems: 'center',
-    borderRadius: 12,
     gap: 8,
     justifyContent: 'center',
     minHeight: 120,
@@ -558,15 +600,19 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
   },
   dropLine: { borderRadius: 2, height: 4, left: 0, position: 'absolute', right: 0 },
-  editorActions: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  editorAction: {
-    alignItems: 'center',
-    borderRadius: 10,
-    flex: 1,
+  /** Bar aksi bawah: tombol IKON saja, rata kanan. */
+  editorActions: {
     flexDirection: 'row',
-    gap: 6,
-    justifyContent: 'center',
-    paddingVertical: 11,
+    gap: 10,
+    justifyContent: 'flex-end',
+    marginTop: 16,
+    paddingHorizontal: 16,
   },
-  editorActionText: { fontFamily: FONT.bold, fontSize: 13 },
+  iconButton: {
+    alignItems: 'center',
+    borderRadius: 999,
+    height: 48,
+    justifyContent: 'center',
+    width: 48,
+  },
 });
