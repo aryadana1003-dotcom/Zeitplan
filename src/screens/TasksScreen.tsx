@@ -24,6 +24,7 @@ import {
   PrimaryButton,
   PriorityBadge,
   SectionTitle,
+  StrikeText,
   TAB_BAR_CLEARANCE,
 } from '../components/ui';
 import { DateField, TimeField } from '../components/pickers';
@@ -254,17 +255,14 @@ export default function TasksScreen({
                     </>
                   ) : (
                     <>
-                      <Text
+                      <StrikeText
+                        struck={t.done}
                         style={[
                           styles.taskTitle,
                           { color: t.done ? theme.muted : theme.text },
-                          t.done ? styles.taskDone : undefined,
-                          // Garis coret: merah di mode terang, kuning
-                          // cerah di mode gelap (theme.strike).
-                          t.done ? { textDecorationColor: theme.strike } : undefined,
                         ]}>
                         {t.title}
-                      </Text>
+                      </StrikeText>
                       <Text style={[styles.taskMeta, { color: theme.muted }]}>
                         {t.project} · {formatDateShort(t.deadline)} {t.time} · {deadlineLabel(t)}
                         {isToday ? ' · Hari ini' : ''}
@@ -296,15 +294,14 @@ export default function TasksScreen({
                         size={20}
                         onPress={() => toggleSubtask(t.id, c.id)}
                       />
-                      <Text
+                      <StrikeText
+                        struck={c.done}
                         style={[
                           styles.subtaskLabel,
                           { color: c.done ? theme.muted : theme.text },
-                          c.done ? styles.taskDone : undefined,
-                          c.done ? { textDecorationColor: theme.strike } : undefined,
                         ]}>
                         {c.label}
-                      </Text>
+                      </StrikeText>
                     </View>
                   ))}
                   <Text style={[styles.subtaskCount, { color: theme.muted }]}>
@@ -493,7 +490,6 @@ const styles = StyleSheet.create({
   taskCard: { marginTop: 12, padding: 14 },
   taskRow: { alignItems: 'flex-start', flexDirection: 'row' },
   taskTitle: { fontSize: 15, fontFamily: FONT.bold },
-  taskDone: { textDecorationLine: 'line-through' },
   taskMeta: { fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
   badgeRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   editButton: { alignItems: 'center', flexDirection: 'row', gap: 3, paddingHorizontal: 4 },
