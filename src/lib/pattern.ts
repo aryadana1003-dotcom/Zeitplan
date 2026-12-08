@@ -33,3 +33,44 @@ export function isValidPattern(dots: number[]): boolean {
   if (dots.length < 4) return false;
   return new Set(dots).size === dots.length;
 }
+
+/**
+ * Pertanyaan keamanan pemulihan pola (revisi 2026-12-08). Dipilih SATU
+ * oleh user saat pertama kali membuat pola; dipakai di halaman "Ambil
+ * kata sandi" bila user lupa pola. Pertanyaannya pertanyaan dasar.
+ */
+export interface SecurityQuestion {
+  id: string;
+  text: string;
+}
+
+export const SECURITY_QUESTIONS: SecurityQuestion[] = [
+  { id: 'q1', text: 'Makanan kesukaanmu?' },
+  { id: 'q2', text: 'Siapa nama hewan peliharaan pertamamu?' },
+  { id: 'q3', text: 'Di kota mana kamu lahir?' },
+  { id: 'q4', text: 'Siapa nama sahabat masa kecilmu?' },
+  { id: 'q5', text: 'Apa film favoritmu?' },
+];
+
+export function getSecurityQuestion(id: string | null | undefined): SecurityQuestion | null {
+  if (!id) return null;
+  return SECURITY_QUESTIONS.find((q) => q.id === id) ?? null;
+}
+
+const ANSWER_SALT = 'zeitplan-answer-v1';
+
+/**
+ * Hash jawaban pertanyaan keamanan. Jawaban dinormalisasi dulu
+ * (trim + lowercase) supaya "Nasi Goreng", "nasi goreng", dan
+ * " nasi goreng " dianggap sama. Jawaban mentah TIDAK PERNAH disimpan.
+ */
+export function hashSecurityAnswer(answer: string): string {
+  const normalized = answer.trim().toLowerCase();
+  return fnv1a(`${ANSWER_SALT}:${normalized}`);
+}
+
+/** Cek apakah jawaban yang dimasukkan cocok dengan hash yang tersimpan. */
+export function verifySecurityAnswer(answer: string, storedHash: string | null): boolean {
+  if (!storedHash) return false;
+  return hashSecurityAnswer(answer) === storedHash;
+}
