@@ -113,13 +113,9 @@ export default function StreakStatsModal({
           { backgroundColor: theme.card, borderColor: theme.glassBorder },
         ]}>
         <View style={styles.topRow}>
-          <View
-            style={[
-              styles.flameWrap,
-              // Lingkaran di balik api mengikuti tema: cokelat gelap di
-              // mode gelap, kuning muda di mode terang.
-              { backgroundColor: isDark ? '#3A1F0D' : '#FEF3C7' },
-            ]}>
+          {/* Api tanpa lingkaran di belakangnya (dihapus 2026-12-08):
+              cahaya glow + percikan sudah ada di dalam FlameIcon. */}
+          <View style={styles.flameWrap}>
             <FlameIcon streak={streak} size={96} />
           </View>
           <View style={{ flex: 1 }}>
@@ -247,10 +243,7 @@ const styles = StyleSheet.create({
   topRow: { alignItems: 'center', flexDirection: 'row', gap: 16 },
   flameWrap: {
     alignItems: 'center',
-    borderRadius: 999,
-    height: 128,
     justifyContent: 'center',
-    width: 128,
   },
   level: { fontFamily: FONT.bold, fontSize: 16 },
   bigNumber: { fontFamily: FONT.bold, fontSize: 56, lineHeight: 62 },
