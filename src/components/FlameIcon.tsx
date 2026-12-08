@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated } from 'react-native';
-import Svg, { Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
+import { Animated, View } from 'react-native';
+import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
 /**
  * Api streak 4 tahap (permintaan arya 2026-12-08): target 7 hari (1
@@ -153,8 +153,99 @@ const FLAME_PATH =
 let nextGradientId = 0;
 
 /**
+ * Posisi percikan api (ember) — deterministik (bukan acak) supaya
+ * susunannya stabil antar render. `left` = posisi horizontal relatif
+ * terhadap lebar wadah, `drift` = geser horizontal saat naik (px).
+ * Pola yang dipakai di web/GitHub untuk efek api: partikel kecil naik
+ * dari pangkal api sambil memudar (opacity 0 → 1 → 0), berulang dengan
+ * jeda berbeda-beda supaya tidak serempak.
+ */
+const EMBER_SPOTS = [
+  { left: 0.22, size: 4, delay: 0, drift: -6 },
+  { left: 0.38, size: 3, delay: 350, drift: 4 },
+  { left: 0.55, size: 5, delay: 700, drift: -3 },
+  { left: 0.68, size: 3, delay: 200, drift: 6 },
+  { left: 0.3, size: 3, delay: 950, drift: -8 },
+  { left: 0.48, size: 4, delay: 1200, drift: 3 },
+  { left: 0.62, size: 3, delay: 1500, drift: -5 },
+  { left: 0.42, size: 5, delay: 500, drift: 8 },
+  { left: 0.75, size: 3, delay: 850, drift: -4 },
+  { left: 0.18, size: 4, delay: 1100, drift: 5 },
+];
+
+/** Jumlah percikan per tahap (tahap 0 = api padam: tidak ada). */
+const EMBERS_PER_STAGE = [0, 4, 6, 8, 10];
+
+/** Satu percikan api yang naik lalu memudar, berulang tanpa henti. */
+function Ember({
+  spot,
+  color,
+  duration,
+  rise,
+  container,
+}: {
+  spot: (typeof EMBER_SPOTS)[number];
+  color: string;
+  duration: number;
+  rise: number;
+  container: number;
+}) {
+  const p = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.delay(spot.delay),
+        Animated.timing(p, { toValue: 1, duration, useNativeDriver: true }),
+        // Reset instan ke 0 supaya siklus berikutnya mulai dari bawah lagi.
+        Animated.timing(p, { toValue: 0, duration: 1, useNativeDriver: true }),
+      ]),
+    );
+    anim.start();
+    return () => anim.stop();
+  }, [p, duration, spot.delay]);
+
+  const translateY = p.interpolate({ inputRange: [0, 1], outputRange: [0, -rise] });
+  const translateX = p.interpolate({ inputRange: [0, 1], outputRange: [0, spot.drift] });
+  const opacity = p.interpolate({
+    inputRange: [0, 0.15, 0.7, 1],
+    outputRange: [0, 1, 1, 0],
+  });
+
+  return (
+    <Animated.View
+      style={{
+        position: 'absolute',
+        left: container * spot.left,
+        bottom: container * 0.22,
+        width: spot.size,
+        height: spot.size,
+        borderRadius: spot.size / 2,
+        backgroundColor: color,
+        opacity,
+        transform: [{ translateX }, { translateY }],
+      }}
+    />
+  );
+}
+
+/**
  * Api streak bertahap dengan gradasi + animasi berkobar.
  * `size` = ukuran dasar; ukuran akhir = size × sizeScale tahap.
+ *
+ * Efek (revisi 2026-12-08, inspirasi pola efek api di web: radial
+ * gradient glow + partikel ember naik + flicker):
+ * - CAHAYA MEMBARA (glow): lingkaran radial gradient di belakang api,
+ *   warnanya mengikuti tahap, berdenyut bersama api.
+ * - PERCIKAN API (ember): partikel kecil naik dari pangkal api sambil
+ *   memudar; makin banyak & makin cepat di tahap tinggi.
+ * - BERKOBAR: api meregang ke atas (scaleY > scaleX) + bergoyang
+ *   sedikit ke kiri-kanan, makin intens tiap tahap.
+ * Efek penuh hanya aktif untuk api BESAR (size >= 48, mis. di pop-up
+ * statistik); api kecil di kartu Beranda/Profil memakai versi
+ * sederhana (gradasi + denyut saja) supaya kartu tetap ringan.
+ * TIDAK ADA lagi lingkaran di belakang api — lingkaran cokelat gelap
+ * #3A1F0D di pop-up sudah dihapus atas permintaan arya.
  */
 export function FlameIcon({ streak, size }: { streak: number; size: number }) {
   const stage = getStreakStage(streak);
@@ -187,33 +278,118 @@ export function FlameIcon({ streak, size }: { streak: number; size: number }) {
     return () => anim.stop();
   }, [flicker, stage.flickerDuration]);
 
-  const scale = flicker.interpolate({
+  // Api meregang ke atas lebih besar daripada ke samping (seperti api
+  // asli), plus goyangan kecil kiri-kanan.
+  const scaleY = flicker.interpolate({
     inputRange: [0, 1],
-    outputRange: [1, 1 + stage.flickerAmplitude],
+    outputRange: [1, 1 + stage.flickerAmplitude * 1.5],
   });
+  const scaleX = flicker.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1 + stage.flickerAmplitude * 0.7],
+  });
+  const sway = flicker.interpolate({ inputRange: [0, 1], outputRange: [-2.5, 2.5] });
   const opacity = flicker.interpolate({
     inputRange: [0, 1],
     outputRange: [0.9, 1],
   });
+  const glowOpacity = flicker.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] });
+  const glowScale = flicker.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.06] });
 
   const finalSize = Math.round(size * stage.sizeScale);
+  const effects = size >= 48 && stage.stage > 0;
+  const emberCount = EMBERS_PER_STAGE[stage.stage] ?? 0;
+  const emberDuration = Math.max(1200, 2400 - stage.stage * 250);
+  // Wadah lebih besar dari api supaya glow + percikan punya ruang.
+  const container = effects ? Math.round(finalSize * 1.35) : finalSize;
+
+  if (!effects) {
+    return (
+      <Animated.View style={{ opacity, transform: [{ translateX: sway }, { scaleX }, { scaleY }] }}>
+        <Svg width={finalSize} height={finalSize} viewBox="0 0 24 24">
+          <Defs>
+            <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0%" stopColor={stage.colors[0]} />
+              <Stop offset="55%" stopColor={stage.colors[1]} />
+              <Stop offset="100%" stopColor={stage.colors[2]} />
+            </LinearGradient>
+          </Defs>
+          <Path d={FLAME_PATH} fill={`url(#${gradientId})`} />
+          {/* Lidah api dalam: api yang sama diperkecil ~55% di tengah. */}
+          <G transform="translate(4.7, 5.2) scale(0.55)">
+            <Path d={FLAME_PATH} fill={stage.innerColor} opacity={0.9} />
+          </G>
+        </Svg>
+      </Animated.View>
+    );
+  }
 
   return (
-    <Animated.View style={{ opacity, transform: [{ scale }] }}>
-      <Svg width={finalSize} height={finalSize} viewBox="0 0 24 24">
-        <Defs>
-          <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0%" stopColor={stage.colors[0]} />
-            <Stop offset="55%" stopColor={stage.colors[1]} />
-            <Stop offset="100%" stopColor={stage.colors[2]} />
-          </LinearGradient>
-        </Defs>
-        <Path d={FLAME_PATH} fill={`url(#${gradientId})`} />
-        {/* Lidah api dalam: api yang sama diperkecil ~55% di tengah. */}
-        <G transform="translate(4.7, 5.2) scale(0.55)">
-          <Path d={FLAME_PATH} fill={stage.innerColor} opacity={0.9} />
-        </G>
-      </Svg>
-    </Animated.View>
+    <View
+      style={{
+        width: container,
+        height: container,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
+      {/* Cahaya membara di belakang api (radial gradient, berdenyut). */}
+      <Animated.View
+        style={{
+          position: 'absolute',
+          width: container,
+          height: container,
+          opacity: glowOpacity,
+          transform: [{ scale: glowScale }],
+        }}>
+        <Svg width={container} height={container} viewBox={`0 0 ${container} ${container}`}>
+          <Defs>
+            <RadialGradient
+              id={`${gradientId}-glow`}
+              cx="50%"
+              cy="58%"
+              r="55%">
+              <Stop offset="0%" stopColor={stage.colors[1]} stopOpacity={0.55} />
+              <Stop offset="60%" stopColor={stage.colors[1]} stopOpacity={0.18} />
+              <Stop offset="100%" stopColor={stage.colors[1]} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Circle
+            cx={container / 2}
+            cy={container * 0.58}
+            r={container * 0.5}
+            fill={`url(#${gradientId}-glow)`}
+          />
+        </Svg>
+      </Animated.View>
+
+      {/* Api utama. */}
+      <Animated.View style={{ opacity, transform: [{ translateX: sway }, { scaleX }, { scaleY }] }}>
+        <Svg width={finalSize} height={finalSize} viewBox="0 0 24 24">
+          <Defs>
+            <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0%" stopColor={stage.colors[0]} />
+              <Stop offset="55%" stopColor={stage.colors[1]} />
+              <Stop offset="100%" stopColor={stage.colors[2]} />
+            </LinearGradient>
+          </Defs>
+          <Path d={FLAME_PATH} fill={`url(#${gradientId})`} />
+          <G transform="translate(4.7, 5.2) scale(0.55)">
+            <Path d={FLAME_PATH} fill={stage.innerColor} opacity={0.9} />
+          </G>
+        </Svg>
+      </Animated.View>
+
+      {/* Percikan api yang naik dan memudar. */}
+      {EMBER_SPOTS.slice(0, emberCount).map((spot, i) => (
+        <Ember
+          key={i}
+          spot={spot}
+          color={i % 2 === 0 ? stage.colors[0] : stage.colors[1]}
+          duration={emberDuration}
+          rise={container * 0.72}
+          container={container}
+        />
+      ))}
+    </View>
   );
 }
