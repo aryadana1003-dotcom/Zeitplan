@@ -38,7 +38,7 @@ import {
   todayKey,
   todayWeekday,
 } from '../lib/dates';
-import { CATEGORY_COLORS, categoryOnColor } from '../types';
+import { categoryColor, categoryOnColor } from '../types';
 import type { AgendaItem, Category } from '../types';
 import {
   FONT,
@@ -103,7 +103,7 @@ const PNG_WIDTHS = [720, 1080, 1440] as const;
 
 export default function ScheduleScreen() {
   const { state, account, addAgenda, updateAgenda, deleteAgenda } = useZeitplan();
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const [selectedDay, setSelectedDay] = useState<number>(todayWeekday());
   const [agendaModal, setAgendaModal] = useState<{
     dateKey: string | null;
@@ -489,7 +489,7 @@ export default function ScheduleScreen() {
             onPress={() => openEditAgenda(a)}
             accessibilityLabel={`Ubah agenda ${a.title}`}
             activeOpacity={0.85}>
-            <Card style={[styles.agendaCard, { borderLeftColor: CATEGORY_COLORS[a.category], borderLeftWidth: 4 }]}>
+            <Card style={[styles.agendaCard, { borderLeftColor: categoryColor(a.category, isDark), borderLeftWidth: 4 }]}>
               <View style={styles.agendaRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.agendaTitle, { color: theme.text }]}>{a.title}</Text>
@@ -686,9 +686,9 @@ export default function ScheduleScreen() {
           {CATEGORIES.map((c) => (
             <TouchableOpacity
               key={c}
-              style={[styles.catButton, { backgroundColor: category === c ? CATEGORY_COLORS[c] : theme.chipBg }]}
+              style={[styles.catButton, { backgroundColor: category === c ? categoryColor(c, isDark) : theme.chipBg }]}
               onPress={() => setCategory(c)}>
-              <Text style={[styles.catButtonText, { color: category === c ? categoryOnColor(c) : theme.text }]}>{c}</Text>
+              <Text style={[styles.catButtonText, { color: category === c ? categoryOnColor(c, isDark) : theme.text }]}>{c}</Text>
             </TouchableOpacity>
           ))}
         </View>
