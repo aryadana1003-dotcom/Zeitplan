@@ -259,6 +259,9 @@ export default function TasksScreen({
                           styles.taskTitle,
                           { color: t.done ? theme.muted : theme.text },
                           t.done ? styles.taskDone : undefined,
+                          // Garis coret: merah di mode terang, kuning
+                          // cerah di mode gelap (theme.strike).
+                          t.done ? { textDecorationColor: theme.strike } : undefined,
                         ]}>
                         {t.title}
                       </Text>
@@ -298,6 +301,7 @@ export default function TasksScreen({
                           styles.subtaskLabel,
                           { color: c.done ? theme.muted : theme.text },
                           c.done ? styles.taskDone : undefined,
+                          c.done ? { textDecorationColor: theme.strike } : undefined,
                         ]}>
                         {c.label}
                       </Text>
