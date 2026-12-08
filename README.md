@@ -125,7 +125,7 @@ npx eas build --platform android --profile preview
 ```
 
 File APK hasil build bisa diunggah ke MediaFire, lalu tautan unduhnya
- dipasang di landing page https://www.zeitplan.my.id.
+dipasang di landing page https://www.zeitplan.my.id.
 
 ## Cek kode (typecheck)
 
