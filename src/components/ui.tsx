@@ -373,8 +373,10 @@ export function CheckBox({
           width: size,
           height: size,
           borderRadius: 7,
-          borderColor: checked ? BLUE : theme.border,
-          backgroundColor: checked ? BLUE : 'transparent',
+          // Border & latar khusus checkbox (bukan theme.border): di mode
+          // gelap, border lama hampir tidak kelihatan di atas kartu navy.
+          borderColor: checked ? BLUE : theme.checkboxBorder,
+          backgroundColor: checked ? BLUE : theme.checkboxBg,
         },
       ]}>
       {checked ? <Check size={size - 8} color="#fff" strokeWidth={3} /> : null}
