@@ -38,11 +38,25 @@ export const CATEGORY_COLORS_DARK: Record<Category, string> = {
 };
 
 /**
+ * Warna kategori untuk elemen berwarna (dot chip, garis kiri kartu
+ * agenda, latar tombol kategori terpilih). Di mode gelap memakai
+ * varian terang (CATEGORY_COLORS_DARK) — warna dasar (mis. Kerja
+ * #2668E8, Belajar #059669) terlalu gelap di atas permukaan navy
+ * sehingga nyaris tidak kelihatan (laporan arya 2026-12-08).
+ */
+export function categoryColor(category: Category, isDark: boolean): string {
+  return isDark ? CATEGORY_COLORS_DARK[category] : CATEGORY_COLORS[category];
+}
+
+/**
  * Warna teks di atas tombol kategori yang TERPILIH (latar = warna
  * kategori). Kuning Pribadi (#FFC531) terlalu terang untuk teks putih,
  * jadi memakai teks navy; kategori lain tetap teks putih.
+ * Di mode gelap, latar tombol memakai varian terang, jadi teksnya
+ * selalu navy supaya terbaca.
  */
-export function categoryOnColor(category: Category): string {
+export function categoryOnColor(category: Category, isDark = false): string {
+  if (isDark) return '#03195b';
   return category === 'Pribadi' ? '#03195b' : '#FFFFFF';
 }
 
@@ -192,6 +206,15 @@ export interface ZeitplanState {
    * terkunci tetap terkunci dengan pola yang sama.
    */
   lockPatternHash?: string | null;
+  /**
+   * Pertanyaan keamanan pemulihan pola (revisi 2026-12-08): ID
+   * pertanyaan yang dipilih user saat membuat pola + hash jawabannya
+   * (jawaban dinormalisasi lowercase + trim, lalu di-hash — tidak
+   * pernah disimpan mentah). null bila belum diatur (mis. user lama
+   * yang membuat pola sebelum fitur ini ada).
+   */
+  lockSecurityQuestionId?: string | null;
+  lockSecurityAnswerHash?: string | null;
   /** Daftar tanggal "YYYY-MM-DD" di mana >= 1 tugas selesai */
   completedDates: string[];
   seededAt: string | null;
