@@ -141,6 +141,12 @@ interface StoreApi {
    * mengikuti data catatan; lihat `lockPatternHash` di types.ts.
    */
   setLockPatternHash: (hash: string | null) => void;
+  /**
+   * Simpan pertanyaan keamanan + hash jawabannya untuk pemulihan pola
+   * (revisi 2026-12-08). Disimpan di state supaya ikut tersimpan ke
+   * AsyncStorage bersama data catatan lainnya.
+   */
+  setLockSecurity: (questionId: string | null, answerHash: string | null) => void;
   setNotifPrompted: (granted: boolean) => void;
   setUpdateNotifications: (value: boolean) => void;
   setSharedScheduleEnabled: (value: boolean) => void;
@@ -176,6 +182,8 @@ const EMPTY_STATE: ZeitplanState = {
   completedDates: [],
   seededAt: null,
   lockPatternHash: null,
+  lockSecurityQuestionId: null,
+  lockSecurityAnswerHash: null,
 };
 
 function parseThemeMode(raw: string | null): ThemeMode {
@@ -375,6 +383,17 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
   const setLockPatternHash = useCallback((hash: string | null) => {
     setState((s) => ({ ...s, lockPatternHash: hash }));
   }, []);
+
+  const setLockSecurity = useCallback(
+    (questionId: string | null, answerHash: string | null) => {
+      setState((s) => ({
+        ...s,
+        lockSecurityQuestionId: questionId,
+        lockSecurityAnswerHash: answerHash,
+      }));
+    },
+    [],
+  );
 
   const setNotifPrompted = useCallback(
     (granted: boolean) => {
@@ -632,6 +651,7 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     setProfilePhoto,
     setPatternHash,
     setLockPatternHash,
+    setLockSecurity,
     setNotifPrompted,
     setUpdateNotifications,
     setSharedScheduleEnabled,
