@@ -71,6 +71,15 @@ export interface ThemeColors {
    * aksen gelap memakai biru yang jauh lebih terang (#8FB0FF).
    */
   accent: string;
+  /** Border kotak centang (checkbox) saat BELUM dicentang — harus
+   * jelas terlihat di atas kartu (revisi 2026-12-08: border lama
+   * `theme.border` gelap di mode gelap hampir tidak kelihatan). */
+  checkboxBorder: string;
+  /** Latar kotak centang saat BELUM dicentang. */
+  checkboxBg: string;
+  /** Warna garis coret untuk tugas/sub-tugas yang sudah dicentang:
+   * merah di mode terang, kuning cerah di mode gelap. */
+  strike: string;
 }
 
 /** Biru utama Zeitplan (dari palet gradasi). */
@@ -114,6 +123,9 @@ export const LIGHT_THEME: ThemeColors = {
   danger: '#DC2626',
   success: '#16A34A',
   accent: '#1951fc',
+  checkboxBorder: '#7C93C4',
+  checkboxBg: '#FFFFFF',
+  strike: '#DC2626',
 };
 
 export const DARK_THEME: ThemeColors = {
@@ -137,6 +149,9 @@ export const DARK_THEME: ThemeColors = {
   danger: '#F87171',
   success: '#4ADE80',
   accent: '#8FB0FF',
+  checkboxBorder: '#C7D6F5',
+  checkboxBg: '#0A2378',
+  strike: '#FDE047',
 };
 
 export function resolveTheme(
