@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { Appearance } from 'react-native';
@@ -134,6 +135,12 @@ interface StoreApi {
   setUserName: (name: string) => { ok: boolean; nextAllowed?: string };
   setProfilePhoto: (uri: string | null) => void;
   setPatternHash: (hash: string | null) => void;
+  /**
+   * Simpan hash pola kunci TUNGGAL untuk semua catatan terkunci
+   * (revisi 2026-12-08). Disimpan di state (bukan akun) supaya
+   * mengikuti data catatan; lihat `lockPatternHash` di types.ts.
+   */
+  setLockPatternHash: (hash: string | null) => void;
   setNotifPrompted: (granted: boolean) => void;
   setUpdateNotifications: (value: boolean) => void;
   setSharedScheduleEnabled: (value: boolean) => void;
@@ -168,6 +175,7 @@ const EMPTY_STATE: ZeitplanState = {
   notes: [],
   completedDates: [],
   seededAt: null,
+  lockPatternHash: null,
 };
 
 function parseThemeMode(raw: string | null): ThemeMode {
@@ -256,6 +264,30 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined);
   }, [state, loaded]);
 
+  /**
+   * Migrasi SATU KALI (rombakan layar Catatan 2026-12-08): pola kunci
+   * kini TUNGGAL untuk semua catatan terkunci dan hash-nya disimpan di
+   * state (`lockPatternHash`), bukan lagi di akun. Faktanya pola lama
+   * pun sudah tunggal (satu `account.patternHash` untuk semua catatan
+   * — tidak pernah ada hash per catatan di data), jadi migrasinya
+   * aman dan otomatis: bila akun sudah punya pola tapi state belum,
+   * adopsi hash itu apa adanya. Catatan yang sudah terkunci tetap
+   * terkunci dengan pola YANG SAMA — tidak ada yang tiba-tiba
+   * terbuka, dan pengguna tidak diminta membuat pola baru.
+   * Field `account.patternHash` dibiarkan apa adanya (tidak dihapus)
+   * sebagai cadangan; penulisan pola baru tetap mengisi keduanya.
+   */
+  const lockMigratedRef = useRef(false);
+  useEffect(() => {
+    if (!loaded || !authReady || lockMigratedRef.current) return;
+    if (account?.patternHash && !state.lockPatternHash) {
+      lockMigratedRef.current = true;
+      setState((s) => ({ ...s, lockPatternHash: account.patternHash }));
+    } else {
+      lockMigratedRef.current = true;
+    }
+  }, [loaded, authReady, account, state.lockPatternHash]);
+
   const persistAccount = useCallback((next: AccountInfo) => {
     setAccount(next);
     AsyncStorage.setItem(ACCOUNT_KEY, JSON.stringify(next)).catch(() => undefined);
@@ -339,6 +371,10 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     },
     [account, persistAccount],
   );
+
+  const setLockPatternHash = useCallback((hash: string | null) => {
+    setState((s) => ({ ...s, lockPatternHash: hash }));
+  }, []);
 
   const setNotifPrompted = useCallback(
     (granted: boolean) => {
@@ -595,6 +631,7 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     setUserName,
     setProfilePhoto,
     setPatternHash,
+    setLockPatternHash,
     setNotifPrompted,
     setUpdateNotifications,
     setSharedScheduleEnabled,
