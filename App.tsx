@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { requestNotificationPermission } from './src/lib/notifications';
+import { refreshWidgetData } from './src/lib/widgetData';
 import { useFonts } from 'expo-font';
 import {
   PlusJakartaSans_400Regular,
@@ -55,14 +56,16 @@ const TABS: { key: TabKey; label: string }[] = [
 
 type SubPage = ProfilePage | 'licenses' | 'widget';
 
-const TAB_BAR_PADDING_X = 6;
+const TAB_BAR_PADDING_X = 4;
 const TAB_BAR_HEIGHT = 72;
 /**
  * Tab bar vertikal (revisi 2026-12-07): tiap tab berisi IKON DI ATAS
  * dan LABEL DI BAWAH ikon. Sejak revisi 2026-12-08, tab aktif ditandai
  * pill yang membungkus SELURUH item tab vertikal (ikon + label), bukan
- * lagi hanya di belakang ikon: lebar TETAP 60px × tinggi 56px (setinggi
- * area isi bar), mengikuti lebar slot tab (63,2px di layar 360px).
+ * lagi hanya di belakang ikon: lebar TETAP 64px × tinggi 56px
+ * (setinggi area isi bar), mengikuti lebar slot tab (65,6px di layar
+ * 360px) — dilebarkan dari 60px (revisi 2026-12-08) supaya label
+ * "Hari Ini" tidak terlalu rapat ke pinggir pill.
  *
  * LARANGAN KERAS (pelajaran dari crash 2026-12-07 21:39 WITA): jangan
  * pernah menganimasikan properti `width` (JS driver) bersamaan dengan
@@ -73,7 +76,7 @@ const TAB_BAR_HEIGHT = 72;
  * semuanya dengan native driver. Tidak ada lagi pengukuran lebar
  * konten (measuredWidths) dan tidak ada scaleX.
  */
-const PILL_WIDTH = 60;
+const PILL_WIDTH = 64;
 const PILL_HEIGHT = 56;
 
 function Shell() {
@@ -100,7 +103,7 @@ function Shell() {
   const [authStep, setAuthStep] = useState<'login' | 'guest-name'>('login');
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useTheme();
-  const { account, authReady, loginGuest, loginGoogle, setNotifPrompted } = useZeitplan();
+  const { state, account, authReady, loginGuest, loginGoogle, setNotifPrompted } = useZeitplan();
   const notifAskedRef = useRef(false);
 
   // --- Navbar: pill indikator tab aktif (lebar TETAP, hanya
@@ -234,6 +237,21 @@ function Shell() {
       setAuthStep('login');
     }
   }, [account]);
+
+  // Data widget OTOMATIS ter-update (revisi 2026-12-08, permintaan
+  // arya): setiap kali agenda/tugas berubah, tulis ulang widget.json
+  // dengan debounce 800ms supaya tidak menulis berlebihan saat
+  // perubahan beruntun. Tombol manual "Perbarui data widget" dihapus.
+  // Widget native Android sendiri tetap me-refresh tampilannya paling
+  // cepat tiap 30 menit (updatePeriodMillis) — itu batas sistem.
+  // Kegagalan tulis (mis. di Expo Go) ditelan diam-diam: widget hanya
+  // berfungsi di APK hasil build, dan aplikasi tidak boleh crash karenanya.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      refreshWidgetData(state).catch(() => {});
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [state.agenda, state.tasks]);
 
   if (!authReady) {
     return (
@@ -405,7 +423,7 @@ function Shell() {
             { backgroundColor: theme.tabBar, borderColor: theme.glassBorder },
           ]}
           onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}>
-          {/* Pill indikator tab aktif (lebar tetap 60×56) membungkus
+          {/* Pill indikator tab aktif (lebar tetap 64×56) membungkus
               SELURUH item tab vertikal (ikon + label) — hanya
               translateX yang dianimasikan (native driver) */}
           {tabWidth > 0 ? (
@@ -525,9 +543,9 @@ const styles = StyleSheet.create({
     // paling bawah bisa di-scroll sampai kelihatan penuh di atas bar.
     backgroundColor: 'transparent',
     bottom: 0,
-    left: 16,
+    left: 12,
     position: 'absolute',
-    right: 16,
+    right: 12,
     zIndex: 10,
   },
   tabBar: {
@@ -571,7 +589,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     height: 32,
     justifyContent: 'center',
-    width: 56,
+    width: 60,
   },
   tabLabel: { fontSize: 11, fontFamily: FONT.medium, lineHeight: 14 },
   tabLabelActive: { fontFamily: FONT.bold },
