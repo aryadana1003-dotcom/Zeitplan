@@ -23,6 +23,7 @@ import {
   PriorityBadge,
   ProfilePhoto,
   SectionTitle,
+  StrikeText,
   TAB_BAR_CLEARANCE,
   YELLOW,
 } from '../components/ui';
@@ -150,15 +151,14 @@ export default function TodayScreen({
             <View style={styles.taskRow}>
               <CheckBox checked={urgent.done} onPress={() => toggleTask(urgent.id)} />
               <View style={{ flex: 1 }}>
-                <Text
+                <StrikeText
+                  struck={urgent.done}
                   style={[
                     styles.taskTitle,
                     { color: urgent.done ? theme.muted : theme.text },
-                    urgent.done ? styles.taskDone : undefined,
-                    urgent.done ? { textDecorationColor: theme.strike } : undefined,
                   ]}>
                   {urgent.title}
-                </Text>
+                </StrikeText>
                 <Text style={[styles.taskMeta, { color: theme.muted }]}>
                   {urgent.project} · deadline {urgent.deadline} {urgent.time}
                 </Text>
@@ -208,15 +208,14 @@ export default function TodayScreen({
             <View style={styles.taskRow}>
               <CheckBox checked={t.done} onPress={() => toggleTask(t.id)} />
               <View style={{ flex: 1 }}>
-                <Text
+                <StrikeText
+                  struck={t.done}
                   style={[
                     styles.taskTitle,
                     { color: t.done ? theme.muted : theme.text },
-                    t.done ? styles.taskDone : undefined,
-                    t.done ? { textDecorationColor: theme.strike } : undefined,
                   ]}>
                   {t.title}
-                </Text>
+                </StrikeText>
                 <Text style={[styles.taskMeta, { color: theme.muted }]}>
                   {t.project} · {t.time}
                 </Text>
@@ -272,7 +271,6 @@ const styles = StyleSheet.create({
   progressText: { fontFamily: FONT.regular, fontSize: 12, marginTop: 8 },
   taskRow: { alignItems: 'center', flexDirection: 'row' },
   taskTitle: { fontSize: 15, fontFamily: FONT.bold },
-  taskDone: { textDecorationLine: 'line-through' },
   taskMeta: { fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
   taskCard: { marginBottom: 8, padding: 14 },
   row: { flexDirection: 'row', marginTop: 6 },
