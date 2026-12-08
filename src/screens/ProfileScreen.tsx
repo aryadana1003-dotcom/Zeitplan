@@ -13,7 +13,6 @@ import {
   Camera,
   ChevronRight,
   Database,
-  Flame,
   ListChecks,
   NotebookPen,
   Palette,
@@ -23,6 +22,7 @@ import {
   Info,
   User,
 } from 'lucide-react-native';
+import { FlameIcon } from '../components/FlameIcon';
 import { useTheme, useZeitplan } from '../lib/store';
 import { BLUE, Card, FONT, CenteredModal, PrimaryButton, ProfilePhoto, SectionTitle, TAB_BAR_CLEARANCE } from '../components/ui';
 
@@ -147,7 +147,7 @@ export default function ProfileScreen({
           activeOpacity={0.8}
           accessibilityLabel="Lihat statistik streak">
           <Card style={styles.stat}>
-            <Flame size={20} color="#F97316" fill="#F97316" />
+            <FlameIcon streak={streak} size={20} />
             <Text style={[styles.statNumber, { color: theme.text }]}>{streak}</Text>
             <Text style={[styles.statLabel, { color: theme.muted }]}>hari streak</Text>
           </Card>
