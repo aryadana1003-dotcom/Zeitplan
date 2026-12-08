@@ -111,6 +111,11 @@ export interface NoteItem {
   /** true bila catatan dikunci dengan pola */
   locked?: boolean;
   /**
+   * true bila catatan di-pin dari bar multi-pilih: catatan terpin
+   * tampil PALING ATAS di daftar utama (revisi 2026-12-08).
+   */
+  pinned?: boolean;
+  /**
    * Bila terisi ("YYYY-MM-DD"), catatan ada di Sampah sejak tanggal itu.
    * Sampah dibersihkan otomatis setelah 30 hari.
    */
@@ -176,6 +181,17 @@ export interface ZeitplanState {
   agenda: AgendaItem[];
   tasks: TaskItem[];
   notes: NoteItem[];
+  /**
+   * Hash pola kunci TUNGGAL untuk semua catatan terkunci (revisi
+   * 2026-12-08, rombakan layar Catatan). Satu pola berlaku untuk
+   * semua catatan yang dikunci — tidak lagi satu pola per catatan.
+   * null bila pengguna belum pernah membuat pola kunci.
+   * Field lama `AccountInfo.patternHash` dipertahankan sebagai sumber
+   * migrasi: saat pertama kali dibuka setelah update ini, isinya
+   * diadopsi ke sini (lihat store.tsx) supaya catatan yang sudah
+   * terkunci tetap terkunci dengan pola yang sama.
+   */
+  lockPatternHash?: string | null;
   /** Daftar tanggal "YYYY-MM-DD" di mana >= 1 tugas selesai */
   completedDates: string[];
   seededAt: string | null;
