@@ -19,11 +19,15 @@ export default function PatternLock({
   title,
   onComplete,
   onCancel,
+  onForgotPassword,
 }: {
   mode: 'create' | 'verify';
   title: string;
   onComplete: (dots: number[]) => void;
   onCancel: () => void;
+  /** Bila diisi (mode verify saja): tautan "Lupa sandi?" di bawah
+   *  tombol, membuka halaman pemulihan via pertanyaan keamanan. */
+  onForgotPassword?: () => void;
 }) {
   const { theme } = useTheme();
   const [dots, setDots] = useState<number[]>([]);
@@ -129,6 +133,15 @@ export default function PatternLock({
           <Text style={[styles.buttonText, { color: theme.text }]}>Ulang</Text>
         </TouchableOpacity>
       </View>
+
+      {mode === 'verify' && onForgotPassword ? (
+        <TouchableOpacity
+          style={styles.forgotButton}
+          onPress={onForgotPassword}
+          accessibilityLabel="Lupa sandi, pulihkan dengan pertanyaan keamanan">
+          <Text style={[styles.forgotText, { color: theme.accent }]}>Lupa sandi?</Text>
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 }
@@ -156,6 +169,8 @@ const styles = StyleSheet.create({
   dotNumber: { color: '#fff', fontSize: 16, fontFamily: FONT.bold },
   error: { fontFamily: FONT.regular, fontSize: 13, marginTop: 10, textAlign: 'center' },
   row: { flexDirection: 'row', gap: 10, marginTop: 20, width: '100%' },
+  forgotButton: { alignItems: 'center', marginTop: 16, paddingVertical: 6 },
+  forgotText: { fontSize: 14, fontFamily: FONT.bold },
   button: {
     alignItems: 'center',
     borderRadius: 12,
