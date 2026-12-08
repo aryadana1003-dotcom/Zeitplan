@@ -6,7 +6,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Bell, CalendarDays, Flame, ListChecks } from 'lucide-react-native';
+import { Bell, CalendarDays, ListChecks } from 'lucide-react-native';
+import { FlameIcon } from '../components/FlameIcon';
 import { MaterialIcon } from '../components/icons';
 import { useTheme, useZeitplan } from '../lib/store';
 import { agendasToday } from '../lib/agenda';
@@ -94,7 +95,7 @@ export default function TodayScreen({
       {showStreakOnHome ? (
         <TouchableOpacity onPress={onOpenStreakStats} activeOpacity={0.85} accessibilityLabel="Lihat statistik streak">
           <Card style={styles.streakCard}>
-            <Flame size={30} color="#F97316" fill="#F97316" />
+            <FlameIcon streak={streak} size={30} />
             <View style={{ flex: 1, marginLeft: 10 }}>
               <Text style={styles.streakNumber}>{streak} hari</Text>
               <Text style={styles.streakLabel}>
@@ -102,7 +103,7 @@ export default function TodayScreen({
               </Text>
             </View>
             <View style={styles.streakBadge}>
-              <Flame size={14} color="#0F1E3D" fill="#0F1E3D" />
+              <FlameIcon streak={streak} size={14} />
               <Text style={styles.streakBadgeText}>{streak}</Text>
             </View>
           </Card>
@@ -149,7 +150,15 @@ export default function TodayScreen({
             <View style={styles.taskRow}>
               <CheckBox checked={urgent.done} onPress={() => toggleTask(urgent.id)} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.taskTitle, { color: theme.text }]}>{urgent.title}</Text>
+                <Text
+                  style={[
+                    styles.taskTitle,
+                    { color: urgent.done ? theme.muted : theme.text },
+                    urgent.done ? styles.taskDone : undefined,
+                    urgent.done ? { textDecorationColor: theme.strike } : undefined,
+                  ]}>
+                  {urgent.title}
+                </Text>
                 <Text style={[styles.taskMeta, { color: theme.muted }]}>
                   {urgent.project} · deadline {urgent.deadline} {urgent.time}
                 </Text>
@@ -204,6 +213,7 @@ export default function TodayScreen({
                     styles.taskTitle,
                     { color: t.done ? theme.muted : theme.text },
                     t.done ? styles.taskDone : undefined,
+                    t.done ? { textDecorationColor: theme.strike } : undefined,
                   ]}>
                   {t.title}
                 </Text>
