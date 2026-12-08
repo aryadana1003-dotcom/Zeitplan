@@ -11,11 +11,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import type { TextStyle, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ChevronLeft } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check } from 'lucide-react-native';
-import { CATEGORY_COLORS, CATEGORY_COLORS_DARK } from '../types';
+import { CATEGORY_COLORS, CATEGORY_COLORS_DARK, categoryColor } from '../types';
 import type { Category, Priority } from '../types';
 import { BLUE, BLUE_LIGHT, FONT, YELLOW } from '../lib/theme';
 import { useTheme } from '../lib/store';
@@ -296,12 +297,54 @@ export function CategoryChip({ category }: { category: Category }) {
   const color = CATEGORY_COLORS[category];
   const { theme, isDark } = useTheme();
   // Di mode gelap, teks kategori memakai varian warna yang lebih terang
-  // (CATEGORY_COLORS_DARK) supaya terbaca di atas chip navy.
+  // (CATEGORY_COLORS_DARK) supaya terbaca di atas chip navy. Titik
+  // warna di depan teks memakai varian yang sama — warna dasar (mis.
+  // Kerja #2668E8) hampir tidak kelihatan di atas chip navy.
   const textColor = isDark ? CATEGORY_COLORS_DARK[category] : color;
+  const dotColor = categoryColor(category, isDark);
   return (
     <View style={[styles.chip, { backgroundColor: theme.chipBg }]}>
-      <View style={[styles.chipDot, { backgroundColor: color }]} />
+      <View style={[styles.chipDot, { backgroundColor: dotColor }]} />
       <Text style={[styles.chipText, { color: textColor }]}>{category}</Text>
+    </View>
+  );
+}
+
+/**
+ * Teks dengan garis coret EKSPLISIT (View garis), BUKAN
+ * `textDecorationLine: 'line-through'`.
+ *
+ * Penyebab bug coretan 2026-12-08: `textDecorationLine` pada font
+ * kustom (Plus Jakarta Sans) di Android tidak selalu me-render ulang
+ * dengan benar saat state `done` di-toggle berulang — garis kadang
+ * muncul, kadang tidak, dan tipis (1px) sehingga susah kelihatan.
+ * Garis eksplisit ini dirender sebagai View yang visibilitasnya
+ * dikendalikan LANGSUNG oleh prop `struck`, jadi muncul/hilangnya
+ * dijamin mengikuti state. Tebal 2.5px, warna `theme.strike` (merah
+ * di mode terang, kuning cerah di mode gelap), diposisikan tepat di
+ * tengah tinggi teks.
+ */
+export function StrikeText({
+  children,
+  struck,
+  style,
+  wrapStyle,
+}: {
+  children: React.ReactNode;
+  struck: boolean;
+  style?: TextStyle | TextStyle[];
+  wrapStyle?: ViewStyle | ViewStyle[];
+}) {
+  const { theme } = useTheme();
+  return (
+    <View style={[styles.strikeWrap, wrapStyle]}>
+      <Text style={style}>{children}</Text>
+      {struck ? (
+        <View
+          style={[styles.strikeLine, { backgroundColor: theme.strike }]}
+          pointerEvents="none"
+        />
+      ) : null}
     </View>
   );
 }
@@ -475,7 +518,18 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   chipDot: { borderRadius: 4, height: 8, marginRight: 5, width: 8 },
-  chipText: { fontSize: 11, fontFamily: FONT.bold },
+  chipText: { fontSize: 11, fontFamily: FONT.bold, lineHeight: 14 },
+  /** Garis coret eksplisit untuk StrikeText (lihat komponen di atas). */
+  strikeWrap: { alignSelf: 'flex-start', position: 'relative' },
+  strikeLine: {
+    borderRadius: 2,
+    height: 2.5,
+    left: 0,
+    marginTop: -1.25,
+    position: 'absolute',
+    right: 0,
+    top: '50%',
+  },
   priority: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
   priorityText: { fontSize: 11, fontFamily: FONT.bold },
   button: {
