@@ -116,9 +116,10 @@ export function getWidgetPreview(state: ZeitplanState): WidgetData {
  * (expo-file-system v18: `Paths.document`) supaya provider widget
  * Android bisa membacanya.
  *
- * Dipanggil dari WidgetScreen (tombol "Perbarui data widget"). Idealnya
- * dipanggil juga setiap kali state berubah; widget sendiri me-refresh
- * tampilannya paling cepat tiap 30 menit (updatePeriodMillis).
+ * Dipanggil OTOMATIS dari Shell (App.tsx) setiap kali agenda/tugas
+ * berubah (debounce 800ms) — tidak ada lagi tombol manual.
+ * Widget sendiri me-refresh tampilannya paling cepat tiap 30 menit
+ * (updatePeriodMillis).
  */
 export async function refreshWidgetData(state: ZeitplanState): Promise<void> {
   const data = getWidgetPreview(state);
