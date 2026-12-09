@@ -1,7 +1,7 @@
 /**
  * Expo config plugin: widget layar beranda Android untuk Zeitplan.
  *
- * Dipakai saat `expo prebuild` / `eas build` (bukan di Expo Go).
+ * Dipakai saat `expo prebuild` / `eas build` (bukan di aplikasi).
  * Plugin ini menambahkan ke proyek Android:
  *  - res/xml/zeitplan_widget_info.xml   (AppWidgetProviderInfo)
  *  - res/layout/zeitplan_widget.xml     (tampilan widget / RemoteViews)
@@ -155,7 +155,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -184,8 +183,25 @@ import java.io.File
  *   dengan intent null melempar NullPointerException. Sekarang ada
  *   fallback intent MAIN/LAUNCHER eksplisit, dan bila itu pun gagal,
  *   handler ketuk dilewati saja.
- * - setInt("setBackgroundColor") pada bar warna dijaga try/catch
- *   per item, supaya satu bar yang bermasalah tidak mematikan widget.
+ *
+ * PENTING (perbaikan v2.1.3 — akar masalah widget TETAP tidak bisa
+ * dimuat di APK 2.1.2 walau provider sudah di-hardening):
+ * - RemoteViews.setInt(bar, "setBackgroundColor", ...) SUDAH DIHAPUS.
+ *   Alasannya: RemoteViews hanya boleh memanggil method yang
+ *   beranotasi @RemotableViewMethod, dan View.setBackgroundColor
+ *   TIDAK punya anotasi itu — jadi aksinya GAGAL saat diterapkan
+ *   launcher (di proses launcher, BUKAN di proses aplikasi), sehingga
+ *   try/catch di provider TIDAK BISA menangkapnya dan launcher
+ *   menampilkan "Tidak dapat memuat widget". Bar warna kini memakai
+ *   warna statis #2668E8 dari layout XML (tanpa pewarnaan per kategori).
+ * - Semua catch diganti dari Exception ke Throwable, supaya Error
+ *   (mis. NoSuchFieldError bila resource R tidak ditemukan) juga
+ *   menampilkan tampilan darurat, bukan mematikan widget.
+ *
+ * CATATAN UNTUK PENGGUNA: widget yang sudah dipasang SEBELUM update
+ * ini (dari APK lama yang widget-nya rusak) bisa tetap menampilkan
+ * error — hapus widget lama dari layar beranda lalu pasang lagi yang
+ * baru setelah menginstal APK 2.1.3.
  */
 class ZeitplanWidgetProvider : AppWidgetProvider() {
 
@@ -197,12 +213,12 @@ class ZeitplanWidgetProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             try {
                 updateWidget(context, appWidgetManager, appWidgetId)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 // Jangan pernah biarkan satu widget gagal merusak yang lain:
                 // tampilkan tampilan darurat untuk widget ini.
                 try {
                     applyFallback(context, appWidgetManager, appWidgetId)
-                } catch (_: Exception) {
+                } catch (_: Throwable) {
                     // Benar-benar tidak bisa menampilkan apa pun — diam saja.
                 }
             }
@@ -273,11 +289,6 @@ class ZeitplanWidgetProvider : AppWidgetProvider() {
                     R.id.widget_item_2,
                     R.id.widget_item_3,
                 )
-                val barIds = intArrayOf(
-                    R.id.widget_item_1_bar,
-                    R.id.widget_item_2_bar,
-                    R.id.widget_item_3_bar,
-                )
                 val titleIds = intArrayOf(
                     R.id.widget_item_1_title,
                     R.id.widget_item_2_title,
@@ -300,18 +311,10 @@ class ZeitplanWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(rowIds[i], View.VISIBLE)
                     views.setTextViewText(titleIds[i], item.optString("title", ""))
                     views.setTextViewText(timeIds[i], item.optString("time", ""))
-                    val color = try {
-                        Color.parseColor(item.optString("color", "#2668E8"))
-                    } catch (_: IllegalArgumentException) {
-                        Color.parseColor("#2668E8")
-                    }
-                    // Pewarnaan bar dijaga sendiri: bila RemoteViews
-                    // menolak setBackgroundColor di perangkat ini, bar
-                    // tetap memakai warna default dari layout.
-                    try {
-                        views.setInt(barIds[i], "setBackgroundColor", color)
-                    } catch (_: Exception) {
-                    }
+                    // Bar warna TIDAK diwarnai per kategori (lihat
+                    // komentar di atas): setInt("setBackgroundColor")
+                    // bukan method remotable, jadi gagal di launcher.
+                    // Bar memakai warna statis #2668E8 dari layout.
                 }
 
                 if (shown == 0) {
@@ -326,7 +329,7 @@ class ZeitplanWidgetProvider : AppWidgetProvider() {
             }
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             // Gagal total di widget ini — tampilkan tampilan darurat,
             // jangan biarkan exception naik ke onUpdate.
             applyFallback(context, appWidgetManager, appWidgetId)
