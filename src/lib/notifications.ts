@@ -4,7 +4,12 @@
  * Sebelum revisi ini, "pengingat" hanya berupa daftar di dalam aplikasi
  * (layar Hari Ini); tidak ada notifikasi sistem yang pernah dijadwalkan.
  * Sekarang pengingat dijadwalkan sungguhan ke sistem HP:
- * - Agenda: H-1 pukul 19:00 DAN 1 jam sebelum agenda dimulai.
+ * - Agenda: SATU notifikasi sesuai pengaturan pengingat per-agenda
+ *   (revisi v2.1.3, pilihan arya: Matikan pengingat / Saat agenda
+ *   dimulai / 5 / 10 / 30 menit sebelumnya / 1 jam / 1 hari / 1 minggu
+ *   sebelumnya). Default agenda baru dan agenda lama tanpa pengaturan:
+ *   1 jam sebelumnya. Bila "Matikan pengingat", agenda itu tidak
+ *   dijadwalkan notifikasinya sama sekali.
  * - Tugas: H-1 pukul 19:00 DAN 1 jam sebelum deadline.
  * - Pembaruan aplikasi: notifikasi langsung saat "Periksa pembaruan"
  *   menemukan versi lebih baru (dan toggle updateNotifications menyala).
@@ -16,12 +21,35 @@
  *
  * `expo-notifications` di-require MALAS (lihat komentar di bawah):
  * meng-import-nya di atas file membuat aplikasi crash saat startup di
- * Expo Go ("Cannot find native module 'ExpoApplication'"). Bila modul
+ * Lingkungan tanpa modul native ("Cannot find native module 'ExpoApplication'"). Bila modul
  * native tidak ada, semua fungsi di sini diam saja — aplikasi tidak
  * boleh crash karenanya.
  */
 import { Platform } from 'react-native';
 import type { AgendaItem, TaskItem } from '../types';
+import { agendaReminderMinutes } from '../types';
+
+/** Frasa waktu untuk isi notifikasi agenda dari offset menit. */
+function reminderPhrase(minutes: number): string {
+  switch (minutes) {
+    case 0:
+      return 'dimulai sekarang';
+    case 5:
+      return 'dimulai 5 menit lagi';
+    case 10:
+      return 'dimulai 10 menit lagi';
+    case 30:
+      return 'dimulai 30 menit lagi';
+    case 60:
+      return 'dimulai 1 jam lagi';
+    case 24 * 60:
+      return 'dimulai 1 hari lagi';
+    case 7 * 24 * 60:
+      return 'dimulai 1 minggu lagi';
+    default:
+      return `dimulai ${minutes} menit lagi`;
+  }
+}
 
 export type NotifPermission = 'granted' | 'denied' | 'unavailable';
 
@@ -169,16 +197,15 @@ export async function rescheduleAllNotifications(
         ? occurrenceDate(a.date, a.start)
         : nextWeeklyOccurrence(a.day, a.start);
       if (!startDate) continue;
-      // H-1 pukul 19:00
-      const hMinus1 = new Date(startDate);
-      hMinus1.setDate(hMinus1.getDate() - 1);
-      hMinus1.setHours(19, 0, 0, 0);
-      await schedule(hMinus1, 'Pengingat agenda', `"${a.title}" besok pukul ${a.start}.`);
-      // 1 jam sebelum mulai
+      // Pengingat per-agenda (revisi v2.1.3): satu notifikasi sesuai
+      // pengaturan pengingat agenda itu; 'off' = tidak dijadwalkan.
+      const offsetMinutes = agendaReminderMinutes(a.reminder);
+      if (offsetMinutes === null) continue;
+      const noteSuffix = a.note?.trim() ? ` Pesan: ${a.note.trim()}` : '';
       await schedule(
-        new Date(startDate.getTime() - 60 * 60 * 1000),
+        new Date(startDate.getTime() - offsetMinutes * 60 * 1000),
         'Pengingat agenda',
-        `"${a.title}" dimulai 1 jam lagi (${a.start}).`,
+        `"${a.title}" ${reminderPhrase(offsetMinutes)} (${a.start}).${noteSuffix}`,
       );
     }
     for (const t of tasks) {
