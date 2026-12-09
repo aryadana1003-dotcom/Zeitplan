@@ -10,9 +10,9 @@ sampai urusan keluarga.
 - 📥 Unduh APK lewat landing page: https://www.zeitplan.my.id
 - 🌐 Landing page: https://www.zeitplan.my.id
 
-## Status: v2.1.3 (Android)
+## Status: v2.1.4 (Android)
 
-v2.1.3 adalah aplikasi **local-first**: semua data tersimpan di HP
+v2.1.4 adalah aplikasi **local-first**: semua data tersimpan di HP
 (AsyncStorage), tanpa server. Cocok untuk dipakai sendiri sehari-hari.
 
 ### Yang bisa dilakukan
