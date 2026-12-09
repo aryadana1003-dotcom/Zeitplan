@@ -48,18 +48,18 @@ export default function StreakStatsModal({
   const stage = getStreakStage(streak);
   const wp = weekProgress(streak);
 
-  /** Tangkap kartu statistik sebagai PNG. null bila gagal (mis. Expo Go). */
+  /** Tangkap kartu statistik sebagai PNG. null bila gagal. */
   const captureCard = async (): Promise<string | null> => {
     if (!shotRef.current) return null;
     try {
       return await captureRef(shotRef, { format: 'png', quality: 1 });
     } catch (err) {
-      // Pesan "belum bisa di Expo Go" HANYA bila modul native memang
-      // tidak ada; error lain menampilkan pesan aslinya supaya terlacak.
+      // Pesan generik bila modul native memang tidak ada; error lain
+      // menampilkan pesan aslinya supaya terlacak.
       if (isNativeModuleMissingError(err)) {
         Alert.alert(
           'Bagikan belum bisa di sini',
-          'Penangkapan gambar butuh modul native yang tidak tersedia di Expo Go. Pasang APK Zeitplan hasil build, lalu coba bagikan lagi.',
+          'Penangkapan gambar tidak tersedia di perangkat ini. Coba lagi nanti.',
         );
       } else {
         Alert.alert('Gagal menangkap gambar', `${errorMessage(err)} Coba lagi.`);
