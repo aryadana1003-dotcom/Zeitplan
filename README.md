@@ -5,60 +5,67 @@ untuk semua kalangan: menulis, merencanakan, dan mengatur **jadwal, catatan,
 proyek, dan tugas dalam satu tempat**. Untuk belajar, bekerja, berkarya,
 sampai urusan keluarga.
 
-- 🦉 Maskot: **Mister Owl / Mr. Owl** (logo asli)
+- 🦉 Logo aplikasi: **Mister Owl / Mr. Owl** — hanya logo, bukan maskot
+  atau karakter. Aplikasi ini tidak memakai maskot sebagai karakter.
 - 💰 Gratis, tanpa iklan, tanpa langganan
 - 📱 Android & iOS dari 1 codebase (React Native + Expo SDK 58 + TypeScript)
 - 📥 Distribusi lewat unduhan APK (MediaFire), **bukan** Play Store / App Store
 - 🌐 Landing page: https://www.zeitplan.my.id
 
-## Status: v2.0.0 (saat ini)
+## Status: v2.1.2 (saat ini)
 
-v2.0.0 adalah versi **local-first**: semua data tersimpan di HP
-(AsyncStorage), tanpa server. Login Google sudah bisa dipakai di APK
-untuk masuk dengan akun Google; mode tamu tetap tersedia tanpa akun.
+v2.1.2 adalah versi **local-first**: semua data tersimpan di HP
+(AsyncStorage), tanpa server. Instalasi baru dimulai **kosong** — tidak
+ada lagi data contoh. Login Google sudah bisa dipakai di APK untuk
+masuk dengan akun Google; mode tamu tetap tersedia tanpa akun.
 
-### Yang sudah bisa di v2.0.0
+### Yang sudah bisa di v2.1.2
 
 - **Hari Ini** — dashboard: sapaan, agenda berikutnya, streak, progres
   minggu ini, tugas paling mendesak, dan daftar pengingat
 - **Jadwal** — jadwal mingguan (Senin–Minggu) dengan warna per kegiatan,
   kalender bulanan, tambah/edit agenda, dan unduh tabel mingguan sebagai
-  gambar PNG (hanya di APK)
-- **Tugas** — tugas dengan deadline, prioritas, dan sub-checklist;
-  centang, tambah, edit, dan hapus tugas (tersimpan lokal)
+  gambar PNG (hanya di APK). Saat membuat agenda, ada pilihan
+  "Terapkan ke semua [hari] yang sama" (mati = hanya tanggal itu saja).
+- **Tugas** — tugas dengan deadline, prioritas, dan sub-checklist
+  (sub-tugas bisa dihapus satu per satu); centang, tambah, edit, dan
+  hapus tugas (tersimpan lokal)
 - **Catatan** — editor berbasis blok (teks & gambar, gambar bisa
   digeser untuk disusun ulang), catatan terkunci dengan pola + pertanyaan
   keamanan ("Lupa sandi?"), pin, multi-pilih, dan sampah 30 hari
-- **Profil** — foto profil (galeri + crop), username (ganti maks. 1x per
+- **Profil** — foto profil (ketuk foto untuk melihat besar, ganti hanya
+  lewat tombol kamera kecil; galeri + crop), username (ganti maks. 1x per
   7 hari), statistik yang bisa ditekan, tema, akun & sinkronisasi,
   penyimpanan, pengaturan, tentang, dan lisensi
 - **Streak** — 4 tahap mingguan (kuning keemasan → oranye → merah →
-  inferno) dengan animasi api, pop-up statistik, dan bagikan sebagai
-  gambar (hanya di APK)
-- **Login Google** — masuk dengan akun Google lewat halaman resmi Google
-  (hanya di APK, tidak di Expo Go); atau lanjut sebagai tamu dengan
-  mengisi nama dulu. Lihat [`GOOGLE_SETUP.md`](GOOGLE_SETUP.md).
+  inferno) dengan animasi api, pop-up statistik, dan bagikan/simpan
+  sebagai gambar (hanya di APK)
+- **Login Google** — masuk dengan akun Google lewat Google Sign-In
+  native (hanya di APK, tidak di Expo Go); atau lanjut sebagai tamu
+  dengan mengisi nama dulu. Lihat [`GOOGLE_SETUP.md`](GOOGLE_SETUP.md).
+  Agar semua user bisa login, consent screen Google harus berstatus
+  Production (bukan Testing).
 - **Tema** — Terang, Gelap, atau mengikuti sistem HP
 - **Widget Android** — widget jadwal & tugas di layar utama HP, data
   diperbarui otomatis (hanya di APK)
 - **Traktir Admin** — dukung pengembang lewat QRIS di landing page dan
-  di aplikasi (simpan QRIS sebagai PNG ke galeri)
-- **Pengingat lokal** — daftar pengingat di layar Hari Ini: H-1 pukul
-  19:00 dan 1 jam sebelum deadline (ditampilkan di aplikasi; notifikasi
-  sistem HP menyusul)
+  di aplikasi (simpan QRIS sebagai PNG ke galeri atau bagikan)
+- **Notifikasi terjadwal** — pengingat agenda dan tugas: H-1 pukul 19:00
+  dan 1 jam sebelum waktu/deadline; plus notifikasi saat ada versi baru
+  (bila "Notifikasi pembaruan" diaktifkan). Notifikasi butuh izin HP.
+- **Tombol kembali Android** — mengikuti aturan umum: menutup pop-up,
+  kembali ke halaman sebelumnya, lalu ke Beranda, baru keluar aplikasi.
+- **Periksa pembaruan** — di Tentang Zeitplan: memeriksa versi terbaru
+  dan memberi tahu bila ada versi baru (versi yang tampil selalu dibaca
+  dari build yang terpasang, bukan hardcode).
 
 ### Yang masih "Segera hadir"
 
 - ❌ **Berbagi jadwal** — berbagi ke maksimal 50 orang (penerima hanya
   bisa melihat & menerima notifikasi yang sama, edit hanya dengan izin
-  khusus dari pemilik). Butuh server + akun, belum ada servernya.
+  khusus dari pemilik). Masuk **v2.1.3**, butuh server + akun, belum
+  ada servernya.
 - ❌ Sinkronisasi antar perangkat (butuh akun/server)
-- ❌ Notifikasi sistem HP terjadwal (`expo-notifications`, menyusul)
-
-Di v2.0.0, data contoh sudah terisi (campuran kerja, freelance, belajar,
-pribadi, keluarga, dan komunitas — termasuk "Halo, Arya" dan streak
-12 hari sebagai contoh). Data contoh bisa dihapus dari Profil
-("Hapus semua data") dan diganti dengan datamu sendiri.
 
 ## Lisensi & sumber terbuka
 
@@ -74,10 +81,11 @@ Aturan sumber terbuka yang diterapkan di repo ini:
   beserta sumbernya ada di [`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md).
 - **Ikon & font** — tidak ada aset proprietary. Ikon aplikasi memakai
   Lucide (ISC) dan Material Icons (Apache-2.0); font Plus Jakarta Sans
-  (OFL-1.1); logo Mister Owl adalah karya asli untuk proyek ini.
+  (OFL-1.1); logo Mister Owl adalah karya asli untuk proyek ini dan
+  hanya dipakai sebagai logo aplikasi, bukan sebagai maskot/karakter.
 - **Model** — tidak ada model machine learning yang dipakai.
-- **Data contoh** — data contoh di `src/data/sampleData.ts` adalah karya
-  asli untuk proyek ini, ikut berlisensi MIT.
+- **Data** — tidak ada data contoh di aplikasi; instalasi baru dimulai
+  kosong dan semua data adalah milik pengguna sendiri.
 
 Yang sengaja **dihapus** demi aturan ini: `@expo/vector-icons` dikeluarkan
 dari `package.json` karena tidak dipakai di kode dan membundel set ikon
@@ -109,9 +117,9 @@ Lalu:
 - **Di emulator Android:** tekan `a` di terminal
 - **Di web (pratinjau saja):** tekan `w` di terminal
 
-> Catatan: login Google dan fitur yang butuh build native (unduh PNG,
-> bagikan streak sebagai gambar, widget) hanya jalan di APK hasil
-> `eas build`, tidak di Expo Go.
+> Catatan: login Google native dan fitur yang butuh build native
+> (unduh PNG, bagikan/simpan gambar streak, widget, notifikasi
+> terjadwal) hanya jalan di APK hasil `eas build`, tidak di Expo Go.
 
 ### 3. Build APK Android (untuk dibagikan lewat MediaFire)
 
@@ -139,24 +147,25 @@ Setiap push ke `main` juga dicek otomatis oleh GitHub Actions
 ## Struktur proyek
 
 ```
-App.tsx                  Entry point + navigasi 5 tab
+App.tsx                  Entry point + navigasi 5 tab + tombol kembali
 app.json                 Konfigurasi Expo (versi, ikon, Google Client ID)
-GOOGLE_SETUP.md          Langkah setup Google OAuth (Cloud Console)
+GOOGLE_SETUP.md          Langkah setup Google Sign-In native (Cloud Console)
 eas.json                 Profil build EAS (preview = APK)
 src/
   types.ts               Tipe data (agenda, tugas, catatan)
-  data/sampleData.ts     Data contoh (bisa dihapus dari Profil)
   data/licenses.ts       Daftar lisensi pihak ketiga (layar Lisensi)
   lib/dates.ts           Helper tanggal (Bahasa Indonesia)
   lib/reminders.ts       Hitung pengingat H-1 19:00 & 1 jam sebelum
   lib/agenda.ts          Helper agenda & jadwal mingguan
-  lib/auth.ts            Login Google (expo-auth-session) & tamu
-  lib/notifications.ts   Izin notifikasi (penjadwalan sistem menyusul)
+  lib/auth.ts            Login Google native (Google Sign-In) & tamu
+  lib/notifications.ts   Izin + penjadwalan notifikasi (expo-notifications)
   lib/pattern.ts         Kunci pola + pertanyaan keamanan catatan
-  lib/store.tsx          State + AsyncStorage (simpan lokal)
+  lib/saveImage.ts       Simpan/bagikan gambar ke galeri (dipakai bersama)
+  lib/appVersion.ts      Baca versi aplikasi dari build
+  lib/store.tsx          State + AsyncStorage (simpan lokal, tanpa contoh)
   lib/theme.ts           Tema Terang / Gelap / Sistem
   lib/widgetData.ts      Data untuk widget Android
-  components/ui.tsx      Kartu, chip, avatar Mister Owl, tombol
+  components/ui.tsx      Kartu, chip, avatar, tombol, lightbox foto
   components/FlameIcon.tsx  Api streak 4 tahap (SVG + animasi)
   components/StreakStatsModal.tsx  Pop-up statistik streak
   components/PatternLock.tsx       Kunci pola catatan terkunci
@@ -172,25 +181,25 @@ src/
     LoginScreen.tsx      Login Google / tamu
     GuestNameScreen.tsx  Isi nama untuk tamu
     AccountScreen.tsx    Akun & Sinkronisasi (logout di sini)
-    SharingScreen.tsx    Berbagi jadwal ("Segera hadir")
+    SharingScreen.tsx    Berbagi jadwal ("Segera hadir", v2.1.3)
     ThemeScreen.tsx      Pilih tema
     SettingsScreen.tsx   Pengaturan
     StorageScreen.tsx    Penyimpanan & Data
-    AboutScreen.tsx      Tentang Zeitplan
+    AboutScreen.tsx      Tentang Zeitplan (versi asli + periksa pembaruan)
     LicensesScreen.tsx   Lisensi sumber terbuka
     WidgetScreen.tsx     Pengaturan widget
-assets/                  Ikon Mister Owl, splash, favicon, QRIS
+assets/                  Logo Mister Owl, splash, favicon, QRIS
 plugins/with-zeitplan-widget/  Plugin config widget Android
 scripts/generate-assets.py     Script pembuat aset (Pillow)
 ```
 
 ## Roadmap
 
-- **v2.0.0 (sekarang)** — lokal dulu + login Google (APK) + catatan
-  terkunci + streak 4 tahap + widget Android
-- **Berikutnya** — notifikasi sistem HP terjadwal (`expo-notifications`)
-- **Nanti** — berbagi jadwal ke maks. 50 orang dan sinkronisasi antar
-  perangkat (butuh server + akun)
+- **v2.1.2 (sekarang)** — login Google native (APK) + notifikasi
+  terjadwal + tanpa data contoh + tombol kembali + perbaikan galeri,
+  jadwal, tugas, profil, dan widget
+- **v2.1.3 (berikutnya)** — berbagi jadwal ke maks. 50 orang
+- **Nanti** — sinkronisasi antar perangkat (butuh server + akun)
 
 ## Lisensi
 
