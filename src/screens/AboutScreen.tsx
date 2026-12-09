@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { Alert, Image, Linking, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { Asset } from 'expo-asset';
 import * as ImageManipulator from 'expo-image-manipulator';
-import * as MediaLibrary from 'expo-media-library';
-import * as Sharing from 'expo-sharing';
 import { Camera, ChevronRight, Download, HandHeart, Scale, Send, Share2, Music2 } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
+import { getAppVersion, compareVersions } from '../lib/appVersion';
+import { errorMessage, saveImageToGallery, shareImage } from '../lib/saveImage';
+import { notifyUpdateAvailable } from '../lib/notifications';
 import { BLUE, Card, CenteredModal, FONT, OwlImage, SubPageHeader } from '../components/ui';
 
 /** Gambar QRIS Traktir admin (assets/qris-traktir.jpg, sudah dikecilkan). */
@@ -32,7 +33,14 @@ export default function AboutScreen({
   const { account, setUpdateNotifications } = useZeitplan();
   const { theme } = useTheme();
   const [traktirOpen, setTraktirOpen] = useState(false);
-  const [traktirBusy, setTraktirBusy] = useState(false);
+  // State proses DIPISAH per tombol (revisi v2.1.2): sebelumnya SATU
+  // `traktirBusy` dipakai Simpan dan Bagikan bersama, sehingga proses
+  // yang satu tampil di tombol yang lain.
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  /** Versi ASLI dari build (app.json) — bukan lagi hardcode "1.0.0". */
+  const appVersion = getAppVersion();
 
   /**
    * Simpan QRIS ke galeri sebagai file gambar PNG (permintaan arya
@@ -40,57 +48,112 @@ export default function AboutScreen({
    * dikonversi dulu ke PNG lewat expo-image-manipulator — TANPA crop,
    * resize, atau perubahan lain, sehingga isi kode QRIS TIDAK BERUBAH,
    * hanya format filenya yang berubah JPG → PNG.
+   * Penyimpanan memakai helper bersama (saveImage.ts): bila gagal,
+   * pesan error aslinya ditampilkan + ditawarkan "Bagikan".
    */
   const saveQris = async () => {
-    setTraktirBusy(true);
+    if (saveBusy || shareBusy) return;
+    setSaveBusy(true);
     try {
-      const perm = await MediaLibrary.requestPermissionsAsync();
-      if (perm.status !== 'granted') {
+      const uri = await getQrisLocalUri();
+      const png = await ImageManipulator.manipulateAsync(uri, [], {
+        compress: 1,
+        format: ImageManipulator.SaveFormat.PNG,
+      });
+      const res = await saveImageToGallery(png.uri);
+      if (res.ok) {
+        Alert.alert('QRIS tersimpan', 'Gambar QRIS tersimpan di galeri sebagai file PNG.');
+        return;
+      }
+      if (res.reason === 'permission') {
         Alert.alert(
           'Izin galeri dibutuhkan',
           'Izinkan Zeitplan mengakses galeri supaya QRIS bisa disimpan.',
         );
         return;
       }
-      const uri = await getQrisLocalUri();
-      const png = await ImageManipulator.manipulateAsync(uri, [], {
-        compress: 1,
-        format: ImageManipulator.SaveFormat.PNG,
-      });
-      await MediaLibrary.saveToLibraryAsync(png.uri);
-      Alert.alert('QRIS tersimpan', 'Gambar QRIS tersimpan di galeri sebagai file PNG.');
-    } catch {
-      Alert.alert('Gagal menyimpan', 'QRIS tidak bisa disimpan. Coba lagi.');
+      Alert.alert(
+        'Gagal menyimpan',
+        `QRIS tidak bisa disimpan.${res.error ? ` (${res.error})` : ''} Coba lagi, atau bagikan saja.`,
+        [
+          { text: 'Tutup', style: 'cancel' },
+          {
+            text: 'Bagikan',
+            onPress: () => {
+              void (async () => {
+                const r = await shareImage(uri, 'Bagikan QRIS Zeitplan');
+                if (!r.ok) {
+                  Alert.alert('Gagal membagikan', `${r.error ?? 'QRIS tidak bisa dibagikan.'} Coba lagi.`);
+                }
+              })();
+            },
+          },
+        ],
+      );
+    } catch (err) {
+      Alert.alert('Gagal menyimpan', `QRIS tidak bisa disimpan. (${errorMessage(err)}) Coba lagi.`);
     } finally {
-      setTraktirBusy(false);
+      setSaveBusy(false);
     }
   };
 
   const shareQris = async () => {
-    setTraktirBusy(true);
+    if (saveBusy || shareBusy) return;
+    setShareBusy(true);
     try {
-      if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert('Berbagi tidak tersedia', 'Berbagi tidak tersedia di HP ini.');
-        return;
-      }
       const uri = await getQrisLocalUri();
-      await Sharing.shareAsync(uri, { dialogTitle: 'Bagikan QRIS Zeitplan' });
-    } catch {
-      Alert.alert('Gagal membagikan', 'QRIS tidak bisa dibagikan. Coba lagi.');
+      const res = await shareImage(uri, 'Bagikan QRIS Zeitplan');
+      if (!res.ok) {
+        Alert.alert('Gagal membagikan', `${res.error ?? 'QRIS tidak bisa dibagikan.'} Coba lagi.`);
+      }
+    } catch (err) {
+      Alert.alert('Gagal membagikan', `QRIS tidak bisa dibagikan. (${errorMessage(err)}) Coba lagi.`);
     } finally {
-      setTraktirBusy(false);
+      setShareBusy(false);
     }
   };
 
-  const checkUpdate = () => {
-    // Jujur: belum ada kanal pembaruan otomatis di v1. Pemeriksaan hanya
-    // menampilkan versi yang terpasang saat ini.
-    Alert.alert(
-      'Periksa pembaruan',
-      'Kamu memakai Zeitplan v1.0.0 — versi terbaru yang terpasang di HP ini. ' +
-        'Pemeriksaan pembaruan otomatis akan tersedia setelah rilis pertama ' +
-        'di zeitplan.my.id. Aktifkan "Notifikasi pembaruan" supaya kamu diberi tahu.',
-    );
+  /**
+   * Periksa pembaruan NYATA (revisi v2.1.2): bandingkan versi terpasang
+   * dengan versi di app.json branch main repo publik. Sebelumnya alert
+   * ini hardcode "v1.0.0 — versi terbaru". Bila ada versi lebih baru,
+   * tampilkan alert yang benar DAN kirim notifikasi pembaruan bila
+   * toggle menyala.
+   */
+  const checkUpdate = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      const res = await fetch(
+        'https://raw.githubusercontent.com/aryadana1003-dotcom/Zeitplan/main/app.json',
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const remote = (await res.json()) as { version?: unknown };
+      const latest = typeof remote.version === 'string' ? remote.version : '';
+      if (!latest) throw new Error('Versi tidak ditemukan.');
+      const current = appVersion;
+      if (compareVersions(current, latest) < 0) {
+        Alert.alert(
+          'Pembaruan tersedia',
+          `Zeitplan v${latest} sudah tersedia (kamu memakai v${current || '—'}). Unduh APK terbaru dari zeitplan.my.id.`,
+        );
+        if (account?.updateNotifications) {
+          void notifyUpdateAvailable(latest);
+        }
+      } else {
+        Alert.alert(
+          'Sudah terbaru',
+          `Kamu memakai Zeitplan v${current || '—'} — versi terbaru.`,
+        );
+      }
+    } catch {
+      Alert.alert(
+        'Tidak bisa memeriksa pembaruan',
+        'Periksa koneksi internetmu lalu coba lagi.',
+      );
+    } finally {
+      setCheckingUpdate(false);
+    }
   };
 
   const openLink = (url: string, label: string) => {
@@ -106,7 +169,7 @@ export default function AboutScreen({
         <View style={styles.hero}>
           <OwlImage size={56} />
           <Text style={[styles.appName, { color: theme.text }]}>Zeitplan</Text>
-          <Text style={[styles.version, { color: theme.muted }]}>Versi 1.0.0 · Lisensi MIT</Text>
+          <Text style={[styles.version, { color: theme.muted }]}>Versi {appVersion || '—'} · Lisensi MIT</Text>
           <Text style={[styles.desc, { color: theme.muted }]}>
             Zeitplan (bahasa Jerman: jadwal) — aplikasi produktivitas untuk
             jadwal, tugas, catatan, proyek, dan rencana dalam satu tempat.
@@ -115,11 +178,11 @@ export default function AboutScreen({
         </View>
 
         <Card style={styles.card}>
-          <TouchableOpacity style={styles.row} onPress={checkUpdate}>
+          <TouchableOpacity style={styles.row} onPress={checkUpdate} disabled={checkingUpdate}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.rowLabel, { color: theme.text }]}>Periksa pembaruan</Text>
               <Text style={[styles.rowDesc, { color: theme.muted }]}>
-                Versi terpasang: 1.0.0
+                {checkingUpdate ? 'Memeriksa…' : `Versi terpasang: ${appVersion || '—'}`}
               </Text>
             </View>
             <ChevronRight size={18} color={theme.muted} />
@@ -192,18 +255,20 @@ export default function AboutScreen({
             <TouchableOpacity
               style={[styles.qrisButton, { backgroundColor: BLUE }]}
               onPress={saveQris}
-              disabled={traktirBusy}>
+              disabled={saveBusy || shareBusy}>
               <Download size={16} color="#fff" />
               <Text style={styles.qrisButtonText}>
-                {traktirBusy ? 'Memproses…' : 'Simpan QRIS'}
+                {saveBusy ? 'Menyimpan…' : 'Simpan QRIS'}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.qrisButton, { backgroundColor: theme.chipBg }]}
               onPress={shareQris}
-              disabled={traktirBusy}>
+              disabled={saveBusy || shareBusy}>
               <Share2 size={16} color={theme.text} />
-              <Text style={[styles.qrisButtonText, { color: theme.text }]}>Bagikan</Text>
+              <Text style={[styles.qrisButtonText, { color: theme.text }]}>
+                {shareBusy ? 'Memproses…' : 'Bagikan'}
+              </Text>
             </TouchableOpacity>
           </View>
         </CenteredModal>
