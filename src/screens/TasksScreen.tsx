@@ -92,8 +92,11 @@ export default function TasksScreen({
     const list = [...state.tasks].filter(
       (t) =>
         q === '' ||
-        t.title.toLowerCase().includes(q) ||
-        t.project.toLowerCase().includes(q),
+        // Revisi v2.1.6 (perbaikan crash): field bisa undefined pada data
+        // lama / file cadangan yang tidak lengkap — toLowerCase() pada
+        // undefined langsung mematikan aplikasi. Pakai '' sebagai gantinya.
+        (t.title ?? '').toLowerCase().includes(q) ||
+        (t.project ?? '').toLowerCase().includes(q),
     );
     // Paling atas: tugas hari ini, diurutkan prioritas lalu jam deadline.
     // Lalu tugas hari lain, diurutkan tanggal lalu jam.
