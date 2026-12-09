@@ -10,9 +10,9 @@ sampai urusan keluarga.
 - 📥 Unduh APK lewat landing page: https://www.zeitplan.my.id
 - 🌐 Landing page: https://www.zeitplan.my.id
 
-## Status: v2.1.4 (Android)
+## Status: v2.1.5 (Android)
 
-v2.1.4 adalah aplikasi **local-first**: semua data tersimpan di HP
+v2.1.5 adalah aplikasi **local-first**: semua data tersimpan di HP
 (AsyncStorage), tanpa server. Cocok untuk dipakai sendiri sehari-hari.
 
 ### Yang bisa dilakukan
@@ -31,7 +31,7 @@ v2.1.4 adalah aplikasi **local-first**: semua data tersimpan di HP
 - **Tugas** — tugas dengan deadline, prioritas, dan sub-tugas; centang
   tugas dan sub-tugas sinkron dua arah (centang tugas ikut mencentang
   semua sub-tugasnya, dan bila semua sub-tugas tercentang, tugas ikut
-  tercentang)
+  tercentang). Tanggal dan jam deadline bisa diubah di layar ubah tugas
 - **Catatan** — catatan bebas + checklist, dikelompokkan per topik/proyek,
   bisa dikunci dengan pola (lupa pola bisa dipulihkan lewat pertanyaan
   keamanan), disematkan, dan dihapus ke Sampah (pulih 30 hari)
@@ -53,6 +53,7 @@ v2.1.4 adalah aplikasi **local-first**: semua data tersimpan di HP
   jadwal, dan tugas). File cadangan adalah foto sesaat dan memulihkan
   akan mengganti seluruh data di akun yang sedang login
 - **Traktir Admin** — dukung pengembangan lewat QRIS di halaman Tentang
+- **Tema** — terang (bawaan), gelap, atau mengikuti pengaturan HP
 
 ### Privasi
 
