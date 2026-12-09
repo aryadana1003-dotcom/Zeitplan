@@ -30,7 +30,7 @@ const STORAGE_KEY = '@zeitplan/v1';
 const THEME_KEY = '@zeitplan/theme-mode';
 const ACCOUNT_KEY = '@zeitplan/account';
 /** Penanda migrasi tema satu kali (lihat pemakaian di bawah). */
-const THEME_MIGRATED_KEY = '@zeitplan/theme-migrated-dark-default';
+const THEME_LIGHT_DEFAULT_KEY = '@zeitplan/theme-migrated-light-default';
 /**
  * Penanda migrasi data per-akun satu kali (revisi v2.1.3): berisi kunci
  * akun yang menerima data lama dari STORAGE_KEY. Mencegah data lama
@@ -278,7 +278,7 @@ function mapSharedSchedule(
 
 function parseThemeMode(raw: string | null): ThemeMode {
   if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
-  return 'dark';
+  return 'light';
 }
 
 /** Hapus permanen catatan Sampah yang sudah lebih dari 30 hari. */
@@ -292,7 +292,7 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [themeMode, setThemeModeState] = useState<ThemeMode>('dark');
+  const [themeMode, setThemeModeState] = useState<ThemeMode>('light');
   const [systemScheme, setSystemScheme] = useState<'light' | 'dark' | null>(
     Appearance.getColorScheme(),
   );
@@ -377,24 +377,27 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     })();
     (async () => {
       try {
-        // Migrasi SATU KALI (ronde perbaikan desain 2026-12-07): tema
-        // default berubah dari 'system' menjadi 'dark', supaya tampilan
-        // pertama yang dilihat adalah tema gelap biru seperti referensi. Tanpa migrasi ini, HP yang sudah menyimpan mode lama
-        // ('system'/'light') tidak akan ikut berubah hanya karena
-        // default-nya diganti. Setelah migrasi, pilihan pengguna
-        // dihormati penuh — kalau ia memilih Terang/Sistem di Pengaturan,
+        // Migrasi SATU KALI (revisi v2.1.5, permintaan arya): tema
+        // default berubah menjadi 'light', supaya tampilan pertama
+        // yang dilihat saat aplikasi diinstal dan dibuka adalah tema
+        // terang. Migrasi ini juga berlaku untuk HP yang sudah
+        // terinstal: saat pertama kali membuka v2.1.5, tema diatur
+        // ke terang. Setelah migrasi, pilihan pengguna dihormati
+        // penuh — kalau ia memilih Gelap/Sistem di Pengaturan > Tema,
         // pilihan itu tetap berlaku dan tidak ditimpa lagi.
-        const migrated = await AsyncStorage.getItem(THEME_MIGRATED_KEY);
+        // (Migrasi lama '@zeitplan/theme-migrated-dark-default' yang
+        // memaksa gelap sudah tidak dipakai lagi.)
+        const migrated = await AsyncStorage.getItem(THEME_LIGHT_DEFAULT_KEY);
         if (!migrated) {
-          setThemeModeState('dark');
-          await AsyncStorage.setItem(THEME_KEY, 'dark');
-          await AsyncStorage.setItem(THEME_MIGRATED_KEY, '1');
+          setThemeModeState('light');
+          await AsyncStorage.setItem(THEME_KEY, 'light');
+          await AsyncStorage.setItem(THEME_LIGHT_DEFAULT_KEY, '1');
         } else {
           const raw = await AsyncStorage.getItem(THEME_KEY);
           setThemeModeState(parseThemeMode(raw));
         }
       } catch {
-        // biarkan default 'dark'
+        // biarkan default 'light'
       }
     })();
   }, []);
