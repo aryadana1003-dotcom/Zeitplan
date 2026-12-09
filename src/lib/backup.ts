@@ -25,7 +25,7 @@
  * Siapa pun yang memegang file ini bisa membaca data di dalamnya,
  * jadi simpan di tempat yang aman dan jangan dibagikan ke orang lain.
  */
-import { File, Paths, writeAsStringAsync } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import type { AccountInfo, AgendaItem, NoteItem, TaskItem, ZeitplanState } from '../types';
 import { errorMessage } from './saveImage';
@@ -69,7 +69,10 @@ export async function buildBackupFile(
       state,
     };
     const file = new File(Paths.cache, fileName);
-    await writeAsStringAsync(file.uri, JSON.stringify(payload));
+    // expo-file-system v18 (SDK 58): API baru memakai File.write().
+    // writeAsStringAsync dari "expo-file-system" adalah stub deprecated
+    // yang MELEMPAR error saat runtime — jangan dipakai.
+    await file.write(JSON.stringify(payload));
     return { ok: true, uri: file.uri, fileName };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };
