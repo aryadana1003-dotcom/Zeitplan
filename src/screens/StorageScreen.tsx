@@ -1,13 +1,13 @@
 import React, { useMemo } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Copy, Database, RotateCcw, Trash2 } from 'lucide-react-native';
+import { Copy, Database, Trash2 } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
 import { Card, FONT, SubPageHeader } from '../components/ui';
 
 /** Penyimpanan & Data: ukuran data lokal, ekspor, hapus data. */
 export default function StorageScreen({ onBack }: { onBack: () => void }) {
-  const { state, resetToSample, clearAll } = useZeitplan();
+  const { state, clearAll } = useZeitplan();
   const { theme } = useTheme();
 
   const sizeKb = useMemo(() => {
@@ -22,21 +22,6 @@ export default function StorageScreen({ onBack }: { onBack: () => void }) {
     } catch {
       Alert.alert('Gagal menyalin', 'Data tidak bisa disalin ke clipboard.');
     }
-  };
-
-  // "Muat ulang data contoh" MENGGANTI semua data user dengan data
-  // contoh — tindakan destruktif, jadi harus ada konfirmasi dulu
-  // (sebelumnya langsung jalan tanpa konfirmasi, tidak seperti
-  // "Hapus semua data" — bug 2026-12-08).
-  const confirmReset = () => {
-    Alert.alert(
-      'Muat ulang data contoh?',
-      'Semua data kamu saat ini akan diganti dengan data contoh. Tindakan ini tidak bisa dibatalkan.',
-      [
-        { text: 'Batal', style: 'cancel' },
-        { text: 'Ya, muat ulang', style: 'destructive', onPress: resetToSample },
-      ],
-    );
   };
 
   const confirmClear = () => {
@@ -77,10 +62,6 @@ export default function StorageScreen({ onBack }: { onBack: () => void }) {
           <TouchableOpacity style={styles.actionButton} onPress={exportData}>
             <Copy size={16} color={theme.accent} />
             <Text style={[styles.actionText, { color: theme.accent }]}>Salin data (JSON) ke clipboard</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.actionButton} onPress={confirmReset}>
-            <RotateCcw size={16} color={theme.accent} />
-            <Text style={[styles.actionText, { color: theme.accent }]}>Muat ulang data contoh</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.actionButton} onPress={confirmClear}>
             <Trash2 size={16} color={theme.danger} />
