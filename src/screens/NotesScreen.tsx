@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  BackHandler,
   Dimensions,
   Image,
   ScrollView,
@@ -144,6 +145,26 @@ export default function NotesScreen({
   const afterCreateRef = useRef<'setup' | null>(null);
 
   const selectMode = selectedIds.size > 0;
+
+  // Tombol kembali Android (revisi v2.1.2): drawer (View biasa, bukan
+  // Modal) tidak menutup sendiri saat back ditekan — tutup drawer dulu,
+  // lalu batalkan mode multi-pilih bila aktif. Pop-up pola/keamanan
+  // memakai CenteredModal dan sudah menangani back sendiri.
+  useEffect(() => {
+    if (!drawerOpen && !selectMode) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (drawerOpen) {
+        setDrawerOpen(false);
+        return true;
+      }
+      if (selectMode) {
+        setSelectedIds(new Set());
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [drawerOpen, selectMode]);
 
   // Pola kunci TUNGGAL: hash di state, dengan `account.patternHash`
   // sebagai cadangan selama masa migrasi (lihat store.tsx).
