@@ -6,7 +6,6 @@ import {
   View,
 } from 'react-native';
 import { Info, LayoutGrid } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme, useZeitplan } from '../lib/store';
 import { BLUE, Card, FONT, SubPageHeader } from '../components/ui';
 import { getWidgetPreview } from '../lib/widgetData';
@@ -40,13 +39,11 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
           Seperti inilah widget Zeitplan di layar beranda — dihitung dari jadwalmu hari ini.
         </Text>
 
-        {/* Tiruan widget: kartu gradasi biru solid, selalu gelap seperti
-            widget asli (tanpa efek kaca/blur). */}
-        <LinearGradient
-          colors={['#0B2CB1', '#03195B']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.widgetCard}>
+        {/* Tiruan widget: kartu biru solid #0B2CB1 seperti widget asli
+            (revisi v2.1.4 — widget asli disederhanakan ke latar solid
+            tanpa gradasi dan tanpa garis warna supaya tampil di semua
+            launcher). */}
+        <View style={[styles.widgetCard, { backgroundColor: '#0B2CB1' }]}>
           <Text style={styles.widgetBrand}>Zeitplan</Text>
           <Text style={styles.widgetDate}>{preview.dateLabel}</Text>
           <Text style={styles.widgetDay}>{preview.dayLabel}</Text>
@@ -60,10 +57,6 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
           ) : (
             preview.items.map((item) => (
               <View key={`${item.title}-${item.time}`} style={styles.widgetRow}>
-                {/* Bar selalu biru #2668E8 seperti widget asli (revisi
-                    v2.1.3): widget Android tidak bisa mewarnai bar per
-                    kategori, jadi pratinjau disamakan dengan aslinya. */}
-                <View style={[styles.widgetBar, { backgroundColor: '#2668E8' }]} />
                 <View style={styles.widgetRowText}>
                   <Text style={styles.widgetTitle} numberOfLines={1}>
                     {item.title}
@@ -73,7 +66,7 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
               </View>
             ))
           )}
-        </LinearGradient>
+        </View>
 
         <Card style={styles.card}>
           <View style={styles.noteRow}>
@@ -136,12 +129,9 @@ const styles = StyleSheet.create({
   widgetDay: { color: '#CBE9FD', fontFamily: FONT.regular, fontSize: 14 },
   widgetCount: { color: '#9DB8E8', fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
   widgetRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
     marginTop: 10,
   },
-  widgetBar: { borderRadius: 2, height: 36, width: 4 },
-  widgetRowText: { flex: 1, marginLeft: 10 },
+  widgetRowText: { flex: 1 },
   widgetTitle: { color: '#FFFFFF', fontFamily: FONT.bold, fontSize: 14 },
   widgetTime: { color: '#CBE9FD', fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
   widgetEmpty: { color: '#CBE9FD', fontFamily: FONT.regular, fontSize: 13, lineHeight: 19, marginTop: 12 },
