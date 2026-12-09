@@ -24,7 +24,7 @@ export default function SettingsScreen({
       if (status === 'unavailable') {
         Alert.alert(
           'Notifikasi',
-          'Izin notifikasi tidak tersedia di perangkat ini (misalnya saat dijalankan lewat Expo Go). Coba lagi di APK hasil build.',
+          'Izin notifikasi tidak tersedia di perangkat ini. Coba lagi nanti.',
         );
         return;
       }
@@ -96,7 +96,7 @@ export default function SettingsScreen({
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: theme.text }]}>Widget layar beranda</Text>
               <Text style={[styles.body, { color: theme.muted }]}>
-                Tampilkan jadwal hari ini di layar beranda HP (hanya di APK hasil build).
+                Tampilkan jadwal hari ini di layar beranda HP.
               </Text>
             </View>
             <ChevronRight size={18} color={theme.muted} />
