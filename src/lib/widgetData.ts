@@ -1,4 +1,4 @@
-import { File, Paths, writeAsStringAsync } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import { CATEGORY_COLORS } from '../types';
 import type { ZeitplanState } from '../types';
 import {
@@ -124,5 +124,9 @@ export function getWidgetPreview(state: ZeitplanState): WidgetData {
 export async function refreshWidgetData(state: ZeitplanState): Promise<void> {
   const data = getWidgetPreview(state);
   const file = new File(Paths.document, WIDGET_FILE_NAME);
-  await writeAsStringAsync(file.uri, JSON.stringify(data));
+  // expo-file-system v18 (SDK 58): API baru memakai File.write().
+  // writeAsStringAsync dari "expo-file-system" adalah stub deprecated
+  // yang MELEMPAR error saat runtime — itu sebabnya widget.json tidak
+  // pernah tertulis dan widget asli tidak pernah mendapat data.
+  await file.write(JSON.stringify(data));
 }
