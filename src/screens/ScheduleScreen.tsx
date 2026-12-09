@@ -38,8 +38,8 @@ import {
   todayKey,
   todayWeekday,
 } from '../lib/dates';
-import { categoryColor, categoryOnColor } from '../types';
-import type { AgendaItem, Category } from '../types';
+import { AGENDA_REMINDER_OPTIONS, categoryColor, categoryOnColor } from '../types';
+import type { AgendaItem, AgendaReminder, Category } from '../types';
 import {
   FONT,
   BLUE,
@@ -101,8 +101,17 @@ const LIGHT_TABLE = {
 /** Pilihan lebar (resolusi) unduhan PNG tabel, diatur manual. */
 const PNG_WIDTHS = [720, 1080, 1440] as const;
 
-export default function ScheduleScreen() {
-  const { state, account, addAgenda, updateAgenda, deleteAgenda } = useZeitplan();
+export default function ScheduleScreen({
+  onOpenSharing,
+}: {
+  /**
+   * Dipanggil saat pengguna memilih salah satu pilihan di pop-up
+   * "Jadwal bersama" — Shell (App.tsx) membuka halaman berbagi
+   * dengan tampilan awal yang sesuai ('mine' / 'imported').
+   */
+  onOpenSharing?: (view: 'mine' | 'imported') => void;
+}) {
+  const { state, addAgenda, updateAgenda, deleteAgenda } = useZeitplan();
   const { theme, isDark } = useTheme();
   const [selectedDay, setSelectedDay] = useState<number>(todayWeekday());
   const [agendaModal, setAgendaModal] = useState<{
@@ -114,6 +123,8 @@ export default function ScheduleScreen() {
   const [dayDetail, setDayDetail] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AgendaItem | null>(null);
   const [weekTableOpen, setWeekTableOpen] = useState(false);
+  /** Pop-up "Jadwal bersama" — dua pilihan: buat / lihat yang dibagikan. */
+  const [sharingChoiceOpen, setSharingChoiceOpen] = useState(false);
   // Unduh tabel mingguan sebagai PNG (react-native-view-shot).
   // Ref bertipe `any`: @types/react-native 0.73 mendeklarasikan View
   // sebagai ForwardRefExoticComponent sehingga `useRef<View>` terurai
@@ -126,6 +137,13 @@ export default function ScheduleScreen() {
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('10:00');
   const [category, setCategory] = useState<Category>('Kerja');
+  /**
+   * Pesan agenda (opsional) + pengingat notifikasi per-agenda
+   * (revisi v2.1.3, permintaan arya item 5). Default pengingat:
+   * '1h' (1 jam sebelumnya) — sama dengan perilaku lama.
+   */
+  const [note, setNote] = useState('');
+  const [reminder, setReminder] = useState<AgendaReminder>('1h');
   /**
    * "Terapkan ke semua [nama hari] yang sama" (revisi v2.1.2, permintaan
    * arya): default MATI — agenda hanya berlaku di SATU tanggal (tanggal
@@ -206,6 +224,8 @@ export default function ScheduleScreen() {
 
   const openAgendaForDay = (day: number) => {
     setTitle('');
+    setNote('');
+    setReminder('1h');
     setStart('09:00');
     setEnd('10:00');
     setCategory('Kerja');
@@ -217,6 +237,8 @@ export default function ScheduleScreen() {
     const d = parseKey(dateKey);
     const day = (d.getDay() + 6) % 7; // Senin=0
     setTitle('');
+    setNote('');
+    setReminder('1h');
     setStart('09:00');
     setEnd('10:00');
     setCategory('Kerja');
@@ -227,6 +249,8 @@ export default function ScheduleScreen() {
   /** Buka pop-up dalam mode EDIT dengan field terisi data lama. */
   const openEditAgenda = (a: AgendaItem) => {
     setTitle(a.title);
+    setNote(a.note ?? '');
+    setReminder(a.reminder ?? '1h');
     setStart(a.start);
     setEnd(a.end);
     setCategory(a.category);
@@ -265,6 +289,8 @@ export default function ScheduleScreen() {
         start,
         end,
         date,
+        note: note.trim() ? note.trim() : undefined,
+        reminder,
       });
     } else {
       addAgenda({
@@ -274,11 +300,14 @@ export default function ScheduleScreen() {
         start,
         end,
         date,
+        note: note.trim() ? note.trim() : undefined,
+        reminder,
       });
     }
     setAgendaModal(null);
     setDayDetail(null);
     setTitle('');
+    setNote('');
   };
 
   const scrollToMonth = (idx: number) => {
@@ -300,9 +329,9 @@ export default function ScheduleScreen() {
    * dihitung proporsional dari tinggi tabel yang terukur.
    * Penyimpanan memakai helper bersama (saveImage.ts): bila simpan
    * gagal, pesan error aslinya ditampilkan + ditawarkan "Bagikan".
-   * Pesan "belum bisa di Expo Go" HANYA muncul bila modul native
+   * Pesan "belum bisa" HANYA muncul bila modul native
    * memang tidak ada (revisi v2.1.2 — sebelumnya SEMUA error
-   * penangkapan menampilkan pesan Expo Go, termasuk di APK).
+   * penangkapan menampilkan pesan itu, termasuk di aplikasi).
    */
   const downloadTablePng = async () => {
     if (!tableShotRef.current) return;
@@ -350,7 +379,7 @@ export default function ScheduleScreen() {
       if (result.reason === 'unavailable') {
         Alert.alert(
           'Unduh PNG belum bisa di sini',
-          'Penangkapan gambar butuh modul native yang tidak tersedia di Expo Go. Pasang APK Zeitplan hasil build, lalu coba unduh lagi.',
+          'Penangkapan gambar tidak tersedia di perangkat ini. Coba lagi nanti.',
         );
         return;
       }
@@ -376,7 +405,7 @@ export default function ScheduleScreen() {
       if (isNativeModuleMissingError(err)) {
         Alert.alert(
           'Unduh PNG belum bisa di sini',
-          'Penangkapan gambar butuh modul native yang tidak tersedia di Expo Go. Pasang APK Zeitplan hasil build, lalu coba unduh lagi.',
+          'Penangkapan gambar tidak tersedia di perangkat ini. Coba lagi nanti.',
         );
       } else {
         Alert.alert('Gagal mengunduh', `Tabel tidak bisa ditangkap. (${errorMessage(err)}) Coba lagi.`);
@@ -507,24 +536,21 @@ export default function ScheduleScreen() {
 
   return (
     <ScrollView style={styles.root} showsVerticalScrollIndicator={false}>
-      {account?.sharedScheduleEnabled ? (
-        <TouchableOpacity
-          style={[styles.sharedButton, { backgroundColor: theme.blueSoft, borderColor: BLUE }]}
-          onPress={() =>
-            Alert.alert(
-              'Jadwal bersama',
-              'Belum ada jadwal yang dibagikan kepadamu. Minta pemilik jadwal membagikan tautannya, lalu jadwal bersama akan muncul di sini.',
-            )
-          }>
-          <Users size={20} color={theme.accent} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.sharedTitle, { color: theme.text }]}>Jadwal bersama</Text>
-            <Text style={[styles.sharedSub, { color: theme.muted }]}>
-              Lihat jadwal yang dibagikan kepadamu
-            </Text>
-          </View>
-        </TouchableOpacity>
-      ) : null}
+      {/* Tombol Jadwal bersama — selalu tampil (revisi v2.1.3):
+          membuka pop-up dengan dua pilihan: buat jadwal bersama atau
+          lihat jadwal yang dibagikan. */}
+      <TouchableOpacity
+        style={[styles.sharedButton, { backgroundColor: theme.blueSoft, borderColor: BLUE }]}
+        onPress={() => setSharingChoiceOpen(true)}
+        accessibilityLabel="Jadwal bersama">
+        <Users size={20} color={theme.accent} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.sharedTitle, { color: theme.text }]}>Jadwal bersama</Text>
+          <Text style={[styles.sharedSub, { color: theme.muted }]}>
+            Buat jadwal untuk dibagikan, atau lihat yang dibagikan kepadamu
+          </Text>
+        </View>
+      </TouchableOpacity>
 
       <SectionTitle
         title="Jadwal mingguan"
@@ -584,6 +610,11 @@ export default function ScheduleScreen() {
                     {a.start}–{a.end}
                     {a.location ? ` · ${a.location}` : ''}
                   </Text>
+                  {a.note ? (
+                    <Text style={[styles.agendaNote, { color: theme.muted }]} numberOfLines={2}>
+                      {a.note}
+                    </Text>
+                  ) : null}
                   <CategoryChip category={a.category} />
                 </View>
                 <TouchableOpacity
@@ -689,6 +720,11 @@ export default function ScheduleScreen() {
                   <Text style={[styles.agendaMeta, { color: theme.muted }]}>
                     {a.start}–{a.end} · {a.category}
                   </Text>
+                  {a.note ? (
+                    <Text style={[styles.agendaNote, { color: theme.muted }]} numberOfLines={2}>
+                      {a.note}
+                    </Text>
+                  ) : null}
                 </View>
                 <TouchableOpacity
                   onPress={() => {
@@ -760,6 +796,16 @@ export default function ScheduleScreen() {
           value={title}
           onChangeText={setTitle}
         />
+        {/* Pesan agenda (opsional) — revisi v2.1.3, permintaan arya item 5. */}
+        <TextInput
+          style={[styles.input, inputStyle, styles.noteInput]}
+          placeholder="Pesan (opsional), contoh: Bawa laptop dan charger"
+          placeholderTextColor={theme.muted}
+          value={note}
+          onChangeText={setNote}
+          multiline
+          numberOfLines={2}
+        />
         <View style={styles.timeRow}>
           <View style={{ flex: 1 }}>
             <TimeField label="Jam mulai" value={start} onChange={onStartChange} />
@@ -794,6 +840,21 @@ export default function ScheduleScreen() {
               style={[styles.catButton, { backgroundColor: category === c ? categoryColor(c, isDark) : theme.chipBg }]}
               onPress={() => setCategory(c)}>
               <Text style={[styles.catButtonText, { color: category === c ? categoryOnColor(c, isDark) : theme.text }]}>{c}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        {/* Pengingat notifikasi agenda — revisi v2.1.3, permintaan arya item 5.
+            Default '1h' (1 jam sebelumnya); 'off' = tidak ada notifikasi. */}
+        <Text style={[styles.formLabel, { color: theme.muted }]}>Pengingat notifikasi</Text>
+        <View style={styles.chipRow}>
+          {AGENDA_REMINDER_OPTIONS.map((o) => (
+            <TouchableOpacity
+              key={o.value}
+              style={[styles.catButton, { backgroundColor: reminder === o.value ? BLUE : theme.chipBg }]}
+              onPress={() => setReminder(o.value)}>
+              <Text style={[styles.catButtonText, { color: reminder === o.value ? '#FFFFFF' : theme.text }]}>
+                {o.label}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -964,6 +1025,36 @@ export default function ScheduleScreen() {
           PNG memuat seluruh tabel (semua kolom & baris) dan tersimpan di galeri.
         </Text>
       </CenteredModal>
+
+      {/* Pop-up "Jadwal bersama" — dua pilihan (revisi v2.1.3). */}
+      <CenteredModal visible={sharingChoiceOpen} onClose={() => setSharingChoiceOpen(false)}>
+        <Text style={[styles.modalTitle, { color: theme.text }]}>Jadwal bersama</Text>
+        <Text style={[styles.modalSub, { color: theme.muted }]}>
+          Buat jadwal untuk dibagikan lewat tautan, atau lihat jadwal yang
+          dibagikan orang lain kepadamu.
+        </Text>
+        <View style={{ marginTop: 4 }}>
+          <PrimaryButton
+            label="Buat jadwal bersama"
+            onPress={() => {
+              setSharingChoiceOpen(false);
+              onOpenSharing?.('mine');
+            }}
+          />
+        </View>
+        <View style={{ marginTop: 10 }}>
+          <TouchableOpacity
+            style={[styles.secondaryButton, { backgroundColor: theme.chipBg }]}
+            onPress={() => {
+              setSharingChoiceOpen(false);
+              onOpenSharing?.('imported');
+            }}>
+            <Text style={[styles.secondaryButtonText, { color: theme.text }]}>
+              Lihat jadwal yang dibagikan
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </CenteredModal>
     </ScrollView>
   );
 }
@@ -981,6 +1072,13 @@ const styles = StyleSheet.create({
   },
   sharedTitle: { fontSize: 15, fontFamily: FONT.bold },
   sharedSub: { fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
+  /** Tombol sekunder di pop-up "Jadwal bersama" (latar chip, teks tema). */
+  secondaryButton: {
+    alignItems: 'center',
+    borderRadius: 14,
+    paddingVertical: 13,
+  },
+  secondaryButtonText: { fontSize: 15, fontFamily: FONT.bold },
   tableButton: {
     alignItems: 'center',
     borderRadius: 999,
@@ -1005,6 +1103,10 @@ const styles = StyleSheet.create({
   agendaRow: { alignItems: 'flex-start', flexDirection: 'row', gap: 10 },
   agendaTitle: { fontSize: 15, fontFamily: FONT.bold },
   agendaMeta: { fontFamily: FONT.regular, fontSize: 12, marginVertical: 6 },
+  /** Pesan agenda di kartu (revisi v2.1.3). */
+  agendaNote: { fontFamily: FONT.regular, fontSize: 13, lineHeight: 18, marginBottom: 6 },
+  /** Input pesan agenda di form (multiline, 2 baris). */
+  noteInput: { minHeight: 56, textAlignVertical: 'top' },
   monthList: {},
   calCard: {
     borderRadius: 24,
