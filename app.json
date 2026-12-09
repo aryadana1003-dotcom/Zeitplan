@@ -7,7 +7,7 @@
       },
       "package": "id.my.zeitplan.app",
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 4
+      "versionCode": 5
     },
     "extra": {
       "eas": {
@@ -19,7 +19,7 @@
     },
     "icon": "./assets/icon.png",
     "ios": {
-      "buildNumber": "2.1.3",
+      "buildNumber": "2.1.4",
       "bundleIdentifier": "id.my.zeitplan.app"
     },
     "name": "Zeitplan",
@@ -31,7 +31,9 @@
       [
         "expo-media-library",
         {
-          "granularPermissions": ["photo"]
+          "granularPermissions": [
+            "photo"
+          ]
         }
       ],
       [
@@ -58,7 +60,7 @@
       "resizeMode": "contain"
     },
     "userInterfaceStyle": "light",
-    "version": "2.1.3",
+    "version": "2.1.4",
     "web": {
       "bundler": "metro",
       "favicon": "./assets/favicon.png",
