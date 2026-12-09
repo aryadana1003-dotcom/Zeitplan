@@ -2,6 +2,7 @@ import React from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LogOut } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
+import { signOutGoogle } from '../lib/auth';
 import { Card, FONT, ProfilePhoto, SubPageHeader } from '../components/ui';
 
 /** Akun & Sinkronisasi: info akun + Logout. */
@@ -15,7 +16,16 @@ export default function AccountScreen({ onBack }: { onBack: () => void }) {
       'Kamu akan kembali ke layar masuk. Jadwal, tugas, dan catatan tetap tersimpan di HP ini dan bisa dipakai lagi setelah masuk.',
       [
         { text: 'Batal', style: 'cancel' },
-        { text: 'Keluar', style: 'destructive', onPress: logout },
+        {
+          text: 'Keluar',
+          style: 'destructive',
+          onPress: () => {
+            // Akun Google: keluarkan juga sesi Google native-nya supaya
+            // login berikutnya meminta pilih akun lagi (revisi v2.1.2).
+            if (account?.mode === 'google') void signOutGoogle();
+            logout();
+          },
+        },
       ],
     );
   };
@@ -37,10 +47,10 @@ export default function AccountScreen({ onBack }: { onBack: () => void }) {
         <Card style={styles.infoCard}>
           <Text style={[styles.infoTitle, { color: theme.text }]}>Sinkronisasi</Text>
           <Text style={[styles.infoText, { color: theme.muted }]}>
-            v1 lokal dulu — tanpa server, tanpa akun cloud. Semua data hanya
+            Lokal dulu — tanpa server, tanpa akun cloud. Semua data hanya
             tersimpan di HP ini. Login Google baru dipakai untuk identitas
             (nama & foto), belum untuk sinkronisasi antar perangkat.
-            Sinkronisasi dan berbagi jadwal menyusul di v2.
+            Sinkronisasi dan berbagi jadwal menyusul (berbagi jadwal di v2.1.3).
           </Text>
         </Card>
 
