@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Alert,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -72,6 +73,10 @@ export default function ProfileScreen({
   const doneCount = state.tasks.filter((t) => t.done).length;
   const [nameModal, setNameModal] = useState(false);
   const [newName, setNewName] = useState('');
+  // Foto profil BESAR (revisi v2.1.2, permintaan arya): ketuk foto
+  // menampilkan foto besar; foto HANYA bisa diganti lewat tombol kamera
+  // kecil di kanan bawah (sebelumnya ketuk foto langsung membuka pemilih).
+  const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
 
   const pickPhoto = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -115,12 +120,22 @@ export default function ProfileScreen({
   return (
     <ScrollView style={styles.root} showsVerticalScrollIndicator={false}>
       <View style={styles.profileHead}>
-        <TouchableOpacity onPress={pickPhoto} accessibilityLabel="Ganti foto profil">
-          <ProfilePhoto photoUri={account?.photoUri} size={88} />
-          <View style={[styles.cameraBadge, { backgroundColor: BLUE }]}>
+        <View style={styles.photoWrap}>
+          <TouchableOpacity
+            onPress={() => {
+              if (account?.photoUri) setPhotoViewerOpen(true);
+            }}
+            accessibilityLabel="Lihat foto profil"
+            activeOpacity={account?.photoUri ? 0.8 : 1}>
+            <ProfilePhoto photoUri={account?.photoUri} size={88} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.cameraBadge, { backgroundColor: BLUE }]}
+            onPress={pickPhoto}
+            accessibilityLabel="Ganti foto profil">
             <Camera size={14} color="#fff" />
-          </View>
-        </TouchableOpacity>
+          </TouchableOpacity>
+        </View>
         <View style={styles.nameRow}>
           <Text style={[styles.name, { color: theme.text }]}>{account?.name ?? state.userName}</Text>
           <TouchableOpacity
@@ -137,7 +152,7 @@ export default function ProfileScreen({
             ? `Login dengan Google${account.email ? ` · ${account.email}` : ''}`
             : 'Masuk tanpa akun (tamu)'}
         </Text>
-        <Text style={[styles.tagline, { color: theme.muted }]}>Ketuk foto untuk menggantinya</Text>
+        <Text style={[styles.tagline, { color: theme.muted }]}>Ketuk foto untuk melihatnya · ganti lewat tombol kamera</Text>
       </View>
 
       <View style={styles.statsRow}>
@@ -217,6 +232,22 @@ export default function ProfileScreen({
         />
         <PrimaryButton label="Simpan username" onPress={saveName} />
       </CenteredModal>
+
+      {/* Foto profil BESAR: ketuk foto -> tampil besar, ketuk di luar
+          untuk menutup. Tombol kembali Android juga menutupnya
+          (CenteredModal -> onRequestClose). */}
+      <CenteredModal visible={photoViewerOpen} onClose={() => setPhotoViewerOpen(false)}>
+        {account?.photoUri ? (
+          <Image
+            source={{ uri: account.photoUri }}
+            style={styles.photoLarge}
+            resizeMode="contain"
+          />
+        ) : null}
+        <Text style={[styles.photoViewerHint, { color: theme.muted }]}>
+          Ketuk di luar foto untuk menutup
+        </Text>
+      </CenteredModal>
     </ScrollView>
   );
 }
@@ -224,6 +255,9 @@ export default function ProfileScreen({
 const styles = StyleSheet.create({
   root: { flex: 1, paddingHorizontal: 16 },
   profileHead: { alignItems: 'center', marginTop: 16 },
+  photoWrap: { position: 'relative' },
+  photoLarge: { borderRadius: 16, height: 320, width: '100%' },
+  photoViewerHint: { fontFamily: FONT.regular, fontSize: 12, marginTop: 10, textAlign: 'center' },
   cameraBadge: {
     alignItems: 'center',
     borderRadius: 999,
