@@ -7,7 +7,7 @@
       },
       "package": "id.my.zeitplan.app",
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 5
+      "versionCode": 6
     },
     "extra": {
       "eas": {
@@ -19,7 +19,7 @@
     },
     "icon": "./assets/icon.png",
     "ios": {
-      "buildNumber": "2.1.4",
+      "buildNumber": "2.1.5",
       "bundleIdentifier": "id.my.zeitplan.app"
     },
     "name": "Zeitplan",
@@ -60,7 +60,7 @@
       "resizeMode": "contain"
     },
     "userInterfaceStyle": "light",
-    "version": "2.1.4",
+    "version": "2.1.5",
     "web": {
       "bundler": "metro",
       "favicon": "./assets/favicon.png",
