@@ -150,8 +150,11 @@ export default function AboutScreen({
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 10000);
         try {
+          // Cache-buster: raw.githubusercontent menyimpan cache; tanpa
+          // ini, setelah versi baru di-push, HP bisa menerima app.json
+          // lama dan mengira sudah versi terbaru.
           const res = await fetch(
-            'https://raw.githubusercontent.com/aryadana1003-dotcom/Zeitplan/main/app.json',
+            `https://raw.githubusercontent.com/aryadana1003-dotcom/Zeitplan/main/app.json?t=${Date.now()}`,
             { signal: ctrl.signal },
           );
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -171,9 +174,19 @@ export default function AboutScreen({
       }
       const current = appVersion;
       if (compareVersions(current, latest) < 0) {
+        // Pembaruan tersedia: beri tombol Unduh yang langsung membuka
+        // halaman unduh, bukan sekadar menyuruh pengguna membuka situs
+        // sendiri (revisi v2.1.4 — "Periksa pembaruan disesuaikan lagi").
         Alert.alert(
           'Pembaruan tersedia',
-          `Zeitplan v${latest} sudah tersedia (kamu memakai v${current || '—'}). Unduh APK terbaru dari zeitplan.my.id.`,
+          `Zeitplan v${latest} sudah tersedia (kamu memakai v${current || '—'}).`,
+          [
+            { text: 'Nanti', style: 'cancel' },
+            {
+              text: 'Unduh',
+              onPress: () => openLink('https://www.zeitplan.my.id', 'halaman unduh Zeitplan'),
+            },
+          ],
         );
         if (account?.updateNotifications) {
           void notifyUpdateAvailable(latest);
