@@ -42,6 +42,12 @@ export const TAB_BAR_CLEARANCE = 116;
  * Sejak revisi desain 2026-12-07, Mr. Owl TIDAK lagi tampil sebagai
  * karakter maskot di dalam aplikasi — ia hanya dipakai sebagai LOGO:
  * mark kecil di layar login, Tentang, dan avatar profil (placeholder).
+ *
+ * Mata ikon SUDAH diperbaiki (2026-12-08, terverifikasi piksel):
+ * iris mata biru solid #2668E8 dan tidak ada lagi piksel transparan di
+ * area mata, jadi logo terbaca solid di atas latar apa pun. Latar
+ * #CBE9FD di bawah tetap dipertahankan sebagai jaring pengaman supaya
+ * logo selalu terbaca di kedua tema.
  */
 export const OWL_IMAGE = require('../../assets/adaptive-icon.png');
 
@@ -63,12 +69,10 @@ export function OwlAvatar({ size = 44 }: { size?: number }) {
 }
 
 /** Gambar Mister Owl tanpa bingkai lingkaran (logo kecil di Tentang).
- *  Asetnya (adaptive-icon.png) adalah PNG TRANSPARAN — dan bagian
- *  putih matanya ternyata juga transparan (hanya ~1.200 piksel putih
- *  pekat dari 1.048.576 piksel). Karena itu gambar ini HARUS selalu
- *  ditampilkan di atas latar TERANG (#CBE9FD): di mode gelap, latar
- *  gelap menembus mata sehingga matanya tampak hitam (laporan arya
- *  2026-12-08). Jangan pernah me-render OWL_IMAGE tanpa latar terang. */
+ *  Asetnya (adaptive-icon.png) adalah PNG TRANSPARAN di luar gambar
+ *  burungnya; mata burungnya sendiri sudah opak (iris #2668E8,
+ *  terverifikasi 2026-12-08). Gambar ini tetap ditampilkan di atas
+ *  latar TERANG (#CBE9FD) supaya logo selalu terbaca di kedua tema. */
 export function OwlImage({ size = 96 }: { size?: number }) {
   return (
     <View
