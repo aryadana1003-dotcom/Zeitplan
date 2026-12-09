@@ -72,6 +72,7 @@ export default function TasksScreen({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editDeadline, setEditDeadline] = useState('');
+  const [editTime, setEditTime] = useState('19:00');
   const [subtaskDrafts, setSubtaskDrafts] = useState<Record<string, string>>({});
 
   // Pop-up tambah tugas
@@ -153,6 +154,9 @@ export default function TasksScreen({
     setEditingId(t.id);
     setEditTitle(t.title);
     setEditDeadline(t.deadline);
+    // Jam deadline lama: tugas lama selalu punya time, tapi amankan
+    // dengan bawaan 19:00 bila kosong.
+    setEditTime(t.time || '19:00');
   };
 
   const saveEdit = (id: string) => {
@@ -163,6 +167,7 @@ export default function TasksScreen({
     const cleanTitle = editTitle.trim();
     if (cleanTitle) patch.title = cleanTitle;
     if (editDeadline) patch.deadline = editDeadline;
+    if (editTime) patch.time = editTime;
     updateTask(id, patch);
     setEditingId(null);
   };
@@ -247,6 +252,10 @@ export default function TasksScreen({
                         value={editTitle}
                         onChangeText={setEditTitle}
                       />
+                      {/* Jam deadline di atas tanggal (revisi v2.1.5,
+                          permintaan arya): di layar ubah tugas tadinya
+                          hanya ada pemilih tanggal, jam tidak bisa diubah. */}
+                      <TimeField label="Jam deadline" value={editTime} onChange={setEditTime} />
                       {/* Deadline diedit lewat pemilih tanggal (bukan
                           ketik manual YYYY-MM-DD yang rawan salah format
                           dan merusak urutan deadline). */}
