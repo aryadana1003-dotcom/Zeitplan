@@ -9,7 +9,6 @@ import React, {
 } from 'react';
 import { Appearance } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { buildSampleState } from '../data/sampleData';
 import { addDaysKey, formatDateLong, todayKey } from './dates';
 import { resolveTheme } from './theme';
 import type { ThemeColors, ThemeMode } from './theme';
@@ -156,6 +155,8 @@ interface StoreApi {
   deleteTask: (id: string) => void;
   toggleSubtask: (taskId: string, subtaskId: string) => void;
   addSubtask: (taskId: string, label: string) => void;
+  /** Hapus satu sub-tugas dari sebuah tugas. */
+  deleteSubtask: (taskId: string, subtaskId: string) => void;
   addAgenda: (item: Omit<AgendaItem, 'id'>) => void;
   /** Ubah agenda yang sudah ada (dipakai pop-up edit agenda). */
   updateAgenda: (id: string, patch: Partial<AgendaItem>) => void;
@@ -168,7 +169,6 @@ interface StoreApi {
   /** Hapus permanen dari Sampah. */
   deleteNoteForever: (id: string) => void;
   toggleNoteLock: (id: string, locked: boolean) => void;
-  resetToSample: () => void;
   clearAll: () => void;
 }
 
@@ -215,12 +215,13 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
           const parsed = JSON.parse(raw) as ZeitplanState;
           setState({ ...parsed, notes: purgeOldTrash(parsed.notes ?? []) });
         } else {
-          const sample = buildSampleState();
-          setState(sample);
-          await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(sample));
+          // Instalasi baru: KOSONG, tanpa data contoh (revisi v2.1.2,
+          // permintaan arya). Data contoh dan "Muat ulang data contoh"
+          // sudah dihapus dari aplikasi.
+          setState(EMPTY_STATE);
         }
       } catch {
-        setState(buildSampleState());
+        setState(EMPTY_STATE);
       } finally {
         setLoaded(true);
       }
@@ -536,6 +537,17 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const deleteSubtask = useCallback((taskId: string, subtaskId: string) => {
+    setState((s) => ({
+      ...s,
+      tasks: s.tasks.map((t) =>
+        t.id === taskId
+          ? { ...t, checklist: t.checklist.filter((c) => c.id !== subtaskId) }
+          : t,
+      ),
+    }));
+  }, []);
+
   const addAgenda = useCallback((item: Omit<AgendaItem, 'id'>) => {
     setState((s) => ({ ...s, agenda: [...s.agenda, { ...item, id: uid() }] }));
   }, []);
@@ -600,12 +612,6 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const resetToSample = useCallback(() => {
-    const sample = buildSampleState();
-    setState(sample);
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(sample)).catch(() => undefined);
-  }, []);
-
   const clearAll = useCallback(() => {
     const empty: ZeitplanState = {
       ...EMPTY_STATE,
@@ -661,6 +667,7 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     deleteTask,
     toggleSubtask,
     addSubtask,
+    deleteSubtask,
     addAgenda,
     updateAgenda,
     deleteAgenda,
@@ -670,7 +677,6 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     restoreNote,
     deleteNoteForever,
     toggleNoteLock,
-    resetToSample,
     clearAll,
   };
 
