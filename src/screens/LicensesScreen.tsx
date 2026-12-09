@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../lib/store';
 import { FONT } from '../lib/theme';
 import { Card, SectionTitle } from '../components/ui';
-import { LICENSE_GROUPS, NO_ML_NOTE } from '../data/licenses';
+import { LICENSE_GROUPS } from '../data/licenses';
 
 const GROUP_ICONS = {
   libraries: Library,
@@ -85,9 +85,6 @@ export default function LicensesScreen({ onBack }: { onBack: () => void }) {
           );
         })}
 
-        <Card style={styles.noteCard}>
-          <Text style={[styles.noteText, { color: theme.muted }]}>{NO_ML_NOTE}</Text>
-        </Card>
         <View style={{ height: insets.bottom + 24 }} />
       </ScrollView>
     </View>
