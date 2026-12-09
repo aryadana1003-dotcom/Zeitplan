@@ -15,7 +15,11 @@ import { useTheme } from '../lib/store';
  */
 
 function toDate(key: string): Date {
-  return parseKey(key);
+  // Revisi v2.1.6 (perbaikan crash): bila key kosong/rusak, parseKey
+  // menghasilkan Invalid Date — DateTimePicker native dengan nilai
+  // Invalid Date bisa mematikan aplikasi. Pakai hari ini sebagai gantinya.
+  const d = parseKey(key);
+  return Number.isNaN(d.getTime()) ? new Date() : d;
 }
 
 function toTimeDate(hhmm: string): Date {
