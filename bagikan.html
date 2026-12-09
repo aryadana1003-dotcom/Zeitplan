@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jadwal bersama — Zeitplan</title>
+  <meta name="description" content="Lihat jadwal yang dibagikan lewat Zeitplan." />
+  <link rel="icon" href="/assets/owl-logo.webp" />
+  <style>
+    :root {
+      --blue: #2668e8;
+      --blue-dark: #0b2cb1;
+      --navy: #03195b;
+      --muted: #4b5e80;
+      --border: #d7e3f7;
+      --row-alt: #f1f5fe;
+      --green-bg: #dcfce7;
+      --green-fg: #15803d;
+      --red-bg: #fee2e2;
+      --red-fg: #b91c1c;
+      --blue-bg: #dbeafe;
+      --blue-fg: #1d4ed8;
+      --amber-bg: #fef3c7;
+      --amber-fg: #b45309;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(180deg, #cbe9fd 0%, #eaf3fe 55%, #f4f7fe 100%);
+      color: var(--navy);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 800; font-size: 20px; color: var(--navy);
+    }
+    .brand img { width: 40px; height: 40px; border-radius: 50%; background: #cbe9fd; }
+    .card {
+      background: #fff; border: 1px solid var(--border); border-radius: 20px;
+      padding: 20px; margin-top: 16px;
+      box-shadow: 0 6px 24px rgba(3, 25, 91, 0.08);
+    }
+    h1 { font-size: 22px; margin: 4px 0 0; line-height: 1.3; }
+    .meta { color: var(--muted); font-size: 14px; margin-top: 6px; }
+    .note {
+      color: var(--muted); font-size: 13px; line-height: 1.6; margin-top: 12px;
+      background: var(--row-alt); border-radius: 12px; padding: 10px 12px;
+    }
+    .actions { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .btn {
+      display: block; text-align: center; text-decoration: none; cursor: pointer;
+      border: none; border-radius: 14px; padding: 13px 16px;
+      font-size: 15px; font-weight: 700; font-family: inherit;
+    }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-primary:hover { background: var(--blue-dark); }
+    .btn-secondary { background: #eef3fe; color: var(--navy); }
+    .btn-secondary:hover { background: #dbeafe; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+    th {
+      background: var(--blue); color: #fff; text-align: left;
+      padding: 10px 8px; font-size: 12px;
+    }
+    th:first-child { border-top-left-radius: 10px; }
+    th:last-child { border-top-right-radius: 10px; }
+    td { padding: 10px 8px; border-top: 1px solid var(--border); vertical-align: top; }
+    tr:nth-child(even) td { background: var(--row-alt); }
+    .chip {
+      display: inline-block; border-radius: 999px; padding: 3px 8px;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .chip-done { background: var(--green-bg); color: var(--green-fg); }
+    .chip-late { background: var(--red-bg); color: var(--red-fg); }
+    .chip-plan { background: var(--blue-bg); color: var(--blue-fg); }
+    .chip-todo { background: var(--amber-bg); color: var(--amber-fg); }
+    .empty { color: var(--muted); font-size: 14px; padding: 16px 0 4px; }
+    .error { color: var(--red-fg); font-size: 15px; line-height: 1.6; }
+    .footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; }
+    .footer a { color: var(--blue); text-decoration: none; font-weight: 700; }
+    @media (max-width: 560px) {
+      .hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand">
+      <img src="/assets/owl-logo.webp" alt="Zeitplan" />
+      <span>Zeitplan</span>
+    </div>
+    <div class="card" id="content">
+      <p class="meta">Memuat jadwal…</p>
+    </div>
+    <p class="footer">
+      Jadwal bersama dibagikan lewat <a href="/">Zeitplan</a> — aplikasi
+      jadwal, tugas, dan catatan.
+    </p>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var content = document.getElementById("content");
+
+      function showError(message) {
+        content.innerHTML =
+          '<h1>Tautan jadwal tidak valid</h1>' +
+          '<p class="error">' + message + "</p>" +
+          '<p class="meta">Minta pemilik jadwal membagikan ulang tautannya.</p>';
+      }
+
+      function esc(s) {
+        return String(s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function base64UrlToString(b64url) {
+        var b64 = b64url.replace(/-/g, "+").replace(/_/g, "/");
+        while (b64.length % 4 !== 0) b64 += "=";
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder("utf-8").decode(bytes);
+      }
+
+      var params = new URLSearchParams(window.location.search);
+      var d = params.get("d");
+      if (!d) {
+        showError("Tautan ini tidak membawa data jadwal apa pun.");
+        return;
+      }
+      if (d.length > 8000 || !/^[A-Za-z0-9\-_]+$/.test(d)) {
+        showError("Data di dalam tautan ini rusak atau terlalu panjang.");
+        return;
+      }
+
+      var data;
+      try {
+        data = JSON.parse(base64UrlToString(d));
+      } catch (e) {
+        showError("Data di dalam tautan ini tidak bisa dibaca.");
+        return;
+      }
+      if (
+        !data || typeof data !== "object" || data.v !== 1 ||
+        typeof data.name !== "string" || !data.name.trim() ||
+        typeof data.by !== "string" || !data.by.trim() ||
+        !Array.isArray(data.agenda) || !Array.isArray(data.tasks)
+      ) {
+        showError("Isi tautan ini bukan jadwal Zeitplan yang valid.");
+        return;
+      }
+
+      var DAYS_SHORT = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+      var MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+      function shortDate(key) {
+        if (typeof key !== "string") return "—";
+        var p = key.split("-");
+        if (p.length !== 3) return esc(key);
+        var m = parseInt(p[1], 10);
+        return parseInt(p[2], 10) + " " + (MONTHS_SHORT[m - 1] || "");
+      }
+
+      function statusOfTask(t) {
+        if (t.done) return ["Selesai", "chip-done"];
+        var today = new Date();
+        var y = today.getFullYear();
+        var m = String(today.getMonth() + 1).padStart(2, "0");
+        var dd = String(today.getDate()).padStart(2, "0");
+        var todayKey = y + "-" + m + "-" + dd;
+        if (typeof t.deadline === "string" && t.deadline < todayKey) return ["Terlewat", "chip-late"];
+        return ["Belum", "chip-todo"];
+      }
+
+      var rows = [];
+      data.agenda.forEach(function (a) {
+        if (!a || typeof a.title !== "string") return;
+        var dateLabel = typeof a.date === "string" && a.date
+          ? shortDate(a.date)
+          : (DAYS_SHORT[a.day] || "") + " (mingguan)";
+        var dateSort = typeof a.date === "string" && a.date ? a.date : "9999-99-99";
+        rows.push({
+          dateLabel: dateLabel,
+          dateSort: dateSort,
+          timeSort: String(a.start || ""),
+          time: esc(a.start || "") + "–" + esc(a.end || ""),
+          title: a.title,
+          priority: null,
+          status: ["Terjadwal", "chip-plan"],
+        });
+      });
+      data.tasks.forEach(function (t) {
+        if (!t || typeof t.title !== "string") return;
+        var st = statusOfTask(t);
+        rows.push({
+          dateLabel: shortDate(t.deadline),
+          dateSort: typeof t.deadline === "string" ? t.deadline : "9999-99-99",
+          timeSort: String(t.time || ""),
+          time: esc(t.time || ""),
+          title: t.title,
+          priority: t.priority || null,
+          status: st,
+        });
+      });
+      rows.sort(function (x, y) {
+        if (x.dateSort !== y.dateSort) return x.dateSort < y.dateSort ? -1 : 1;
+        return x.timeSort < y.timeSort ? -1 : x.timeSort > y.timeSort ? 1 : 0;
+      });
+
+      var tableHtml;
+      if (rows.length === 0) {
+        tableHtml = '<p class="empty">Jadwal ini belum berisi agenda atau tugas.</p>';
+      } else {
+        var body = rows.map(function (r) {
+          return "<tr>" +
+            "<td>" + esc(r.dateLabel) + "</td>" +
+            "<td>" + r.time + "</td>" +
+            "<td><strong>" + esc(r.title) + "</strong></td>" +
+            '<td class="hide-sm">' + (r.priority ? esc(r.priority) : "—") + "</td>" +
+            '<td><span class="chip ' + r.status[1] + '">' + esc(r.status[0]) + "</span></td>" +
+            "</tr>";
+        }).join("");
+        tableHtml =
+          '<table><thead><tr><th>Tanggal</th><th>Waktu</th><th>Agenda / Tugas</th>' +
+          '<th class="hide-sm">Prioritas</th><th>Status</th></tr></thead>' +
+          "<tbody>" + body + "</tbody></table>";
+      }
+
+      var deepLink = "zeitplan://bagikan?d=" + encodeURIComponent(d);
+      var webLink = window.location.href;
+
+      content.innerHTML =
+        "<h1>" + esc(data.name.trim()) + "</h1>" +
+        '<p class="meta">dibagikan oleh ' + esc(data.by.trim()) + " · " +
+        data.agenda.length + " agenda · " + data.tasks.length + " tugas</p>" +
+        tableHtml +
+        '<p class="note">Ini salinan jadwal saat tautan dibuat. Perubahan pemilik ' +
+        "setelah itu tidak otomatis muncul di sini.</p>" +
+        '<div class="actions">' +
+        '<a class="btn btn-primary" href="' + esc(deepLink) + '">Buka di aplikasi Zeitplan</a>' +
+        '<button class="btn btn-secondary" type="button" id="copyBtn">Salin link</button>' +
+        "</div>";
+
+      var copyBtn = document.getElementById("copyBtn");
+      copyBtn.addEventListener("click", function () {
+        function done() {
+          copyBtn.textContent = "Tautan disalin";
+          setTimeout(function () { copyBtn.textContent = "Salin link"; }, 2000);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(webLink).then(done, function () {
+            fallbackCopy();
+          });
+        } else {
+          fallbackCopy();
+        }
+        function fallbackCopy() {
+          var ta = document.createElement("textarea");
+          ta.value = webLink;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); done(); } catch (e) { /* biarkan tombol apa adanya */ }
+          document.body.removeChild(ta);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
