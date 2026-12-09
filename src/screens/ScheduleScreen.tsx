@@ -5,6 +5,7 @@ import {
   FlatList,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -12,8 +13,6 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { captureRef } from 'react-native-view-shot';
-import * as MediaLibrary from 'expo-media-library';
-import * as Sharing from 'expo-sharing';
 import {
   CalendarDays,
   ChevronLeft,
@@ -25,6 +24,7 @@ import {
   Users,
 } from 'lucide-react-native';
 import { CATEGORIES, useTheme, useZeitplan } from '../lib/store';
+import { errorMessage, isNativeModuleMissingError, saveImageToGallery, shareImage } from '../lib/saveImage';
 import { agendasOnDate, agendasOnWeekdayThisWeek } from '../lib/agenda';
 import {
   addDaysKey,
@@ -126,6 +126,48 @@ export default function ScheduleScreen() {
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('10:00');
   const [category, setCategory] = useState<Category>('Kerja');
+  /**
+   * "Terapkan ke semua [nama hari] yang sama" (revisi v2.1.2, permintaan
+   * arya): default MATI — agenda hanya berlaku di SATU tanggal (tanggal
+   * yang dipilih di kalender, atau kemunculan hari itu berikutnya bila
+   * dibuat dari baris hari). Bila MENYALA, agenda berulang tiap minggu
+   * di hari itu (perilaku lama). Sebelum revisi ini, agenda dari baris
+   * hari SELALU berulang tiap minggu tanpa pilihan.
+   */
+  const [applyToAll, setApplyToAll] = useState(false);
+
+  /**
+   * Kemunculan hari `day` (Senin=0) berikutnya: minggu ini bila tanggalnya
+   * belum lewat, kalau tidak minggu depan. Dipakai sebagai tanggal tunggal
+   * saat toggle "semua hari yang sama" MATI dan agenda dibuat dari baris hari.
+   */
+  const nextOccurrenceKey = (day: number): string => {
+    const monday = addDaysKey(todayKey(), -todayWeekday());
+    const thisWeek = addDaysKey(monday, day);
+    return thisWeek >= todayKey() ? thisWeek : addDaysKey(thisWeek, 7);
+  };
+
+  /** Geser jam "HH:MM" sebanyak `minutes` menit (dijepit 00:00–23:59). */
+  const shiftTime = (hhmm: string, minutes: number): string => {
+    const total = Math.max(0, Math.min(24 * 60 - 1, timeToMinutes(hhmm) + minutes));
+    return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+  };
+
+  /**
+   * Saat jam mulai diubah: bila jam selesai jadi lebih awal / sama dengan
+   * jam mulai, geser otomatis ke 1 jam setelah jam mulai. Inilah penyebab
+   * pesan "Jam tidak valid" yang dikeluhkan arya: jam selesai default
+   * 10:00 langsung menjadi tidak valid begitu jam mulai diubah ke
+   * (mis.) 19:00, padahal pengguna belum menyentuh jam selesai.
+   * Dengan penyesuaian ini, pesan itu hanya muncul bila pengguna
+   * SENGAJA mengatur jam selesai sebelum jam mulai.
+   */
+  const onStartChange = (v: string) => {
+    setStart(v);
+    if (timeToMinutes(end) <= timeToMinutes(v)) {
+      setEnd(shiftTime(v, 60));
+    }
+  };
 
   // Kalender HANYA tampil BULAN (segmen Tahun/Minggu/Hari dihapus
   // atas permintaan arya, 2026-12-07). Tanggal yang dipilih ditandai
@@ -167,6 +209,7 @@ export default function ScheduleScreen() {
     setStart('09:00');
     setEnd('10:00');
     setCategory('Kerja');
+    setApplyToAll(false);
     setAgendaModal({ dateKey: null, day });
   };
 
@@ -177,6 +220,7 @@ export default function ScheduleScreen() {
     setStart('09:00');
     setEnd('10:00');
     setCategory('Kerja');
+    setApplyToAll(false);
     setAgendaModal({ dateKey, day });
   };
 
@@ -186,6 +230,8 @@ export default function ScheduleScreen() {
     setStart(a.start);
     setEnd(a.end);
     setCategory(a.category);
+    // Agenda berulang (tanpa tanggal) -> toggle menyala; bertanggal -> mati.
+    setApplyToAll(!a.date);
     setAgendaModal({ dateKey: a.date ?? null, day: a.day, editId: a.id });
   };
 
@@ -202,6 +248,15 @@ export default function ScheduleScreen() {
       Alert.alert('Jam tidak valid', 'Jam selesai harus setelah jam mulai.');
       return;
     }
+    // Tanggal agenda mengikuti toggle "semua hari yang sama":
+    // - MATI: satu tanggal saja — tanggal yang dipilih di kalender, atau
+    //   kemunculan hari itu berikutnya bila dibuat dari baris hari.
+    // - MENYALA: tanpa tanggal (berulang tiap minggu di hari itu).
+    // Saat edit, agenda bertanggal yang toggle-nya dimatikan tetap memakai
+    // tanggal asalnya.
+    const date = applyToAll
+      ? undefined
+      : (agendaModal.dateKey ?? nextOccurrenceKey(agendaModal.day));
     if (agendaModal.editId) {
       updateAgenda(agendaModal.editId, {
         title: title.trim(),
@@ -209,7 +264,7 @@ export default function ScheduleScreen() {
         day: agendaModal.day,
         start,
         end,
-        date: agendaModal.dateKey ?? undefined,
+        date,
       });
     } else {
       addAgenda({
@@ -218,7 +273,7 @@ export default function ScheduleScreen() {
         day: agendaModal.day,
         start,
         end,
-        date: agendaModal.dateKey ?? undefined,
+        date,
       });
     }
     setAgendaModal(null);
@@ -243,9 +298,11 @@ export default function ScheduleScreen() {
    * terlihat di layar. `collapsable={false}` wajib di Android supaya
    * view bisa ditangkap. Resolusi (lebar px) dipilih manual; tinggi
    * dihitung proporsional dari tinggi tabel yang terukur.
-   * CATATAN JUJUR: react-native-view-shot adalah modul native — di
-   * Expo Go modulnya tidak tersedia sehingga unduhan gagal dengan
-   * pesan yang menjelaskan; fitur ini jalan penuh di APK hasil build.
+   * Penyimpanan memakai helper bersama (saveImage.ts): bila simpan
+   * gagal, pesan error aslinya ditampilkan + ditawarkan "Bagikan".
+   * Pesan "belum bisa di Expo Go" HANYA muncul bila modul native
+   * memang tidak ada (revisi v2.1.2 — sebelumnya SEMUA error
+   * penangkapan menampilkan pesan Expo Go, termasuk di APK).
    */
   const downloadTablePng = async () => {
     if (!tableShotRef.current) return;
@@ -261,39 +318,69 @@ export default function ScheduleScreen() {
         width: pngWidth,
         height: Math.round((pngWidth * tableHeightRef.current) / 640),
       });
-      const perm = await MediaLibrary.requestPermissionsAsync();
-      if (perm.status !== 'granted') {
+      const result = await saveImageToGallery(uri);
+      if (result.ok) {
+        Alert.alert(
+          'Tabel tersimpan',
+          `Tabel mingguan (${pngWidth} px) tersimpan di galeri.`,
+          [
+            { text: 'Tutup', style: 'cancel' },
+            {
+              text: 'Bagikan',
+              onPress: () => {
+                void (async () => {
+                  const r = await shareImage(uri, 'Bagikan tabel mingguan');
+                  if (!r.ok) {
+                    Alert.alert('Gagal membagikan', `${r.error ?? 'Tabel tidak bisa dibagikan.'} Coba lagi.`);
+                  }
+                })();
+              },
+            },
+          ],
+        );
+        return;
+      }
+      if (result.reason === 'permission') {
         Alert.alert(
           'Izin galeri dibutuhkan',
           'Izinkan Zeitplan mengakses galeri supaya tabel bisa disimpan sebagai PNG.',
         );
         return;
       }
-      await MediaLibrary.saveToLibraryAsync(uri);
+      if (result.reason === 'unavailable') {
+        Alert.alert(
+          'Unduh PNG belum bisa di sini',
+          'Penangkapan gambar butuh modul native yang tidak tersedia di Expo Go. Pasang APK Zeitplan hasil build, lalu coba unduh lagi.',
+        );
+        return;
+      }
       Alert.alert(
-        'Tabel tersimpan',
-        `Tabel mingguan (${pngWidth} px) tersimpan di galeri.`,
+        'Gagal menyimpan',
+        `Tabel tidak bisa disimpan.${result.error ? ` (${result.error})` : ''} Coba lagi, atau bagikan saja.`,
         [
           { text: 'Tutup', style: 'cancel' },
           {
             text: 'Bagikan',
-            onPress: async () => {
-              try {
-                if (await Sharing.isAvailableAsync()) {
-                  await Sharing.shareAsync(uri, { dialogTitle: 'Bagikan tabel mingguan' });
+            onPress: () => {
+              void (async () => {
+                const r = await shareImage(uri, 'Bagikan tabel mingguan');
+                if (!r.ok) {
+                  Alert.alert('Gagal membagikan', `${r.error ?? 'Tabel tidak bisa dibagikan.'} Coba lagi.`);
                 }
-              } catch {
-                Alert.alert('Gagal membagikan', 'Tabel tidak bisa dibagikan. Coba lagi.');
-              }
+              })();
             },
           },
         ],
       );
-    } catch {
-      Alert.alert(
-        'Unduh PNG belum bisa di sini',
-        'Penangkapan gambar butuh modul native yang tidak tersedia di Expo Go. Pasang APK Zeitplan hasil build, lalu coba unduh lagi.',
-      );
+    } catch (err) {
+      if (isNativeModuleMissingError(err)) {
+        Alert.alert(
+          'Unduh PNG belum bisa di sini',
+          'Penangkapan gambar butuh modul native yang tidak tersedia di Expo Go. Pasang APK Zeitplan hasil build, lalu coba unduh lagi.',
+        );
+      } else {
+        Alert.alert('Gagal mengunduh', `Tabel tidak bisa ditangkap. (${errorMessage(err)}) Coba lagi.`);
+      }
     } finally {
       setPngBusy(false);
     }
@@ -675,11 +762,29 @@ export default function ScheduleScreen() {
         />
         <View style={styles.timeRow}>
           <View style={{ flex: 1 }}>
-            <TimeField label="Jam mulai" value={start} onChange={setStart} />
+            <TimeField label="Jam mulai" value={start} onChange={onStartChange} />
           </View>
           <View style={{ flex: 1 }}>
             <TimeField label="Jam selesai" value={end} onChange={setEnd} />
           </View>
+        </View>
+        {/* Terapkan ke semua hari yang sama — default MATI (hanya tanggal ini). */}
+        <View style={[styles.applyRow, { borderColor: theme.border }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.applyLabel, { color: theme.text }]}>
+              Terapkan ke semua {dayNameLong(agendaModal?.day ?? selectedDay)} yang sama
+            </Text>
+            <Text style={[styles.applySub, { color: theme.muted }]}>
+              {applyToAll
+                ? 'Agenda berulang tiap minggu di hari ini.'
+                : 'Hanya di satu tanggal ini saja.'}
+            </Text>
+          </View>
+          <Switch
+            value={applyToAll}
+            onValueChange={setApplyToAll}
+            trackColor={{ false: theme.border, true: BLUE }}
+          />
         </View>
         <Text style={[styles.formLabel, { color: theme.muted }]}>Kategori</Text>
         <View style={styles.chipRow}>
@@ -966,6 +1071,18 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   timeRow: { flexDirection: 'row', gap: 10 },
+  applyRow: {
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  applyLabel: { fontFamily: FONT.bold, fontSize: 13 },
+  applySub: { fontFamily: FONT.regular, fontSize: 12, marginTop: 2 },
   formLabel: { fontFamily: FONT.bold, fontSize: 12, marginBottom: 6 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   catButton: {
