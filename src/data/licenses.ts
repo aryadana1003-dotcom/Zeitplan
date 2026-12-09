@@ -111,7 +111,7 @@ export const LICENSE_GROUPS: LicenseGroup[] = [
         version: '^0.4.2',
         license: 'MIT',
         source: 'https://github.com/google/fonts',
-        description: 'Paket font Plus Jakarta Sans untuk Expo (berkas fontnya berlisensi OFL-1.1).',
+        description: 'Paket font Plus Jakarta Sans (berkas fontnya berlisensi OFL-1.1).',
         licenseSummary: MIT_SUMMARY,
       },
       {
@@ -298,7 +298,3 @@ export const LICENSE_GROUPS: LicenseGroup[] = [
     ],
   },
 ];
-
-/** Catatan di bagian bawah layar Lisensi. */
-export const NO_ML_NOTE =
-  'Zeitplan tidak memakai model machine learning. Semua fitur (jadwal, tugas, catatan, streak, pengingat) berjalan lokal di HP tanpa model ML.';
