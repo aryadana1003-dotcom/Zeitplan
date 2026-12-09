@@ -152,6 +152,7 @@ const WIDGET_PROVIDER_KT = `package id.my.zeitplan.app
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -172,6 +173,19 @@ import java.io.File
  * Bila file belum ada (aplikasi belum pernah menulis data widget),
  * widget menampilkan "Buka Zeitplan untuk melihat jadwalmu".
  * Ketuk widget di mana saja membuka aplikasi.
+ *
+ * PENTING (perbaikan v2.1.2 — widget "Tidak dapat memuat widget"):
+ * onUpdate TIDAK BOLEH PERNAH melempar exception — sekali melempar,
+ * launcher menampilkan "Tidak dapat memuat widget" dan widget mati
+ * total. Karena itu seluruh isi updateWidget dibungkus try/catch dan
+ * bila terjadi apa pun, widget menampilkan tampilan darurat (teks
+ * fallback) alih-alih crash. Dua penyebab crash yang diperbaiki:
+ * - getLaunchIntentForPackage() bisa mengembalikan null; PendingIntent
+ *   dengan intent null melempar NullPointerException. Sekarang ada
+ *   fallback intent MAIN/LAUNCHER eksplisit, dan bila itu pun gagal,
+ *   handler ketuk dilewati saja.
+ * - setInt("setBackgroundColor") pada bar warna dijaga try/catch
+ *   per item, supaya satu bar yang bermasalah tidak mematikan widget.
  */
 class ZeitplanWidgetProvider : AppWidgetProvider() {
 
@@ -181,7 +195,17 @@ class ZeitplanWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         for (appWidgetId in appWidgetIds) {
-            updateWidget(context, appWidgetManager, appWidgetId)
+            try {
+                updateWidget(context, appWidgetManager, appWidgetId)
+            } catch (_: Exception) {
+                // Jangan pernah biarkan satu widget gagal merusak yang lain:
+                // tampilkan tampilan darurat untuk widget ini.
+                try {
+                    applyFallback(context, appWidgetManager, appWidgetId)
+                } catch (_: Exception) {
+                    // Benar-benar tidak bisa menampilkan apa pun — diam saja.
+                }
+            }
         }
     }
 
@@ -190,97 +214,141 @@ class ZeitplanWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetId: Int,
     ) {
-        val views = RemoteViews(context.packageName, R.layout.zeitplan_widget)
+        try {
+            val views = RemoteViews(context.packageName, R.layout.zeitplan_widget)
 
-        // Ketuk widget -> buka aplikasi.
-        val launchIntent: Intent? =
-            context.packageManager.getLaunchIntentForPackage(context.packageName)
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            0,
-            launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
-
-        val data = readWidgetData(context)
-        if (data == null) {
-            views.setTextViewText(R.id.widget_date, "Zeitplan")
-            views.setTextViewText(R.id.widget_day, "")
-            views.setTextViewText(R.id.widget_count, "")
-            views.setTextViewText(
-                R.id.widget_empty,
-                "Buka Zeitplan untuk melihat jadwalmu",
-            )
-            views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
-            hideAllItems(views)
-        } else {
-            views.setTextViewText(
-                R.id.widget_date,
-                data.optString("dateLabel", ""),
-            )
-            views.setTextViewText(
-                R.id.widget_day,
-                data.optString("dayLabel", ""),
-            )
-            val total = data.optInt("totalCount", 0)
-            views.setTextViewText(
-                R.id.widget_count,
-                "$total acara hari ini",
-            )
-
-            val items = data.optJSONArray("items")
-            val rowIds = intArrayOf(
-                R.id.widget_item_1,
-                R.id.widget_item_2,
-                R.id.widget_item_3,
-            )
-            val barIds = intArrayOf(
-                R.id.widget_item_1_bar,
-                R.id.widget_item_2_bar,
-                R.id.widget_item_3_bar,
-            )
-            val titleIds = intArrayOf(
-                R.id.widget_item_1_title,
-                R.id.widget_item_2_title,
-                R.id.widget_item_3_title,
-            )
-            val timeIds = intArrayOf(
-                R.id.widget_item_1_time,
-                R.id.widget_item_2_time,
-                R.id.widget_item_3_time,
-            )
-
-            var shown = 0
-            for (i in 0 until 3) {
-                val item = items?.optJSONObject(i)
-                if (item == null) {
-                    views.setViewVisibility(rowIds[i], View.GONE)
-                    continue
-                }
-                shown += 1
-                views.setViewVisibility(rowIds[i], View.VISIBLE)
-                views.setTextViewText(titleIds[i], item.optString("title", ""))
-                views.setTextViewText(timeIds[i], item.optString("time", ""))
-                val color = try {
-                    Color.parseColor(item.optString("color", "#2668E8"))
-                } catch (_: IllegalArgumentException) {
-                    Color.parseColor("#2668E8")
-                }
-                views.setInt(barIds[i], "setBackgroundColor", color)
+            // Ketuk widget -> buka aplikasi. Intent peluncur bisa null
+            // (mis. aktivitas utama belum terdaftar saat provider
+            // dipanggil) — pakai fallback MAIN/LAUNCHER eksplisit, dan
+            // bila tetap tidak ada, lewati handler ketuk (widget tetap
+            // tampil, hanya tidak bisa diketuk).
+            val launchIntent: Intent? =
+                context.packageManager.getLaunchIntentForPackage(context.packageName)
+                    ?: Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_LAUNCHER)
+                        setPackage(context.packageName)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+                    }.takeIf {
+                        context.packageManager.resolveActivity(it, 0) != null
+                    }
+            if (launchIntent != null) {
+                val pendingIntent = PendingIntent.getActivity(
+                    context,
+                    0,
+                    launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
             }
 
-            if (shown == 0) {
+            val data = readWidgetData(context)
+            if (data == null) {
+                views.setTextViewText(R.id.widget_date, "Zeitplan")
+                views.setTextViewText(R.id.widget_day, "")
+                views.setTextViewText(R.id.widget_count, "")
                 views.setTextViewText(
                     R.id.widget_empty,
-                    "Tidak ada acara berikutnya",
+                    "Buka Zeitplan untuk melihat jadwalmu",
                 )
                 views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
+                hideAllItems(views)
             } else {
-                views.setViewVisibility(R.id.widget_empty, View.GONE)
-            }
-        }
+                views.setTextViewText(
+                    R.id.widget_date,
+                    data.optString("dateLabel", ""),
+                )
+                views.setTextViewText(
+                    R.id.widget_day,
+                    data.optString("dayLabel", ""),
+                )
+                val total = data.optInt("totalCount", 0)
+                views.setTextViewText(
+                    R.id.widget_count,
+                    "$total acara hari ini",
+                )
 
+                val items = data.optJSONArray("items")
+                val rowIds = intArrayOf(
+                    R.id.widget_item_1,
+                    R.id.widget_item_2,
+                    R.id.widget_item_3,
+                )
+                val barIds = intArrayOf(
+                    R.id.widget_item_1_bar,
+                    R.id.widget_item_2_bar,
+                    R.id.widget_item_3_bar,
+                )
+                val titleIds = intArrayOf(
+                    R.id.widget_item_1_title,
+                    R.id.widget_item_2_title,
+                    R.id.widget_item_3_title,
+                )
+                val timeIds = intArrayOf(
+                    R.id.widget_item_1_time,
+                    R.id.widget_item_2_time,
+                    R.id.widget_item_3_time,
+                )
+
+                var shown = 0
+                for (i in 0 until 3) {
+                    val item = items?.optJSONObject(i)
+                    if (item == null) {
+                        views.setViewVisibility(rowIds[i], View.GONE)
+                        continue
+                    }
+                    shown += 1
+                    views.setViewVisibility(rowIds[i], View.VISIBLE)
+                    views.setTextViewText(titleIds[i], item.optString("title", ""))
+                    views.setTextViewText(timeIds[i], item.optString("time", ""))
+                    val color = try {
+                        Color.parseColor(item.optString("color", "#2668E8"))
+                    } catch (_: IllegalArgumentException) {
+                        Color.parseColor("#2668E8")
+                    }
+                    // Pewarnaan bar dijaga sendiri: bila RemoteViews
+                    // menolak setBackgroundColor di perangkat ini, bar
+                    // tetap memakai warna default dari layout.
+                    try {
+                        views.setInt(barIds[i], "setBackgroundColor", color)
+                    } catch (_: Exception) {
+                    }
+                }
+
+                if (shown == 0) {
+                    views.setTextViewText(
+                        R.id.widget_empty,
+                        "Tidak ada acara berikutnya",
+                    )
+                    views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
+                } else {
+                    views.setViewVisibility(R.id.widget_empty, View.GONE)
+                }
+            }
+
+            appWidgetManager.updateAppWidget(appWidgetId, views)
+        } catch (_: Exception) {
+            // Gagal total di widget ini — tampilkan tampilan darurat,
+            // jangan biarkan exception naik ke onUpdate.
+            applyFallback(context, appWidgetManager, appWidgetId)
+        }
+    }
+
+    /** Tampilan darurat: hanya teks fallback, tanpa data dan tanpa klik. */
+    private fun applyFallback(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+    ) {
+        val views = RemoteViews(context.packageName, R.layout.zeitplan_widget)
+        views.setTextViewText(R.id.widget_date, "Zeitplan")
+        views.setTextViewText(R.id.widget_day, "")
+        views.setTextViewText(R.id.widget_count, "")
+        views.setTextViewText(
+            R.id.widget_empty,
+            "Buka Zeitplan untuk melihat jadwalmu",
+        )
+        views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
+        hideAllItems(views)
         appWidgetManager.updateAppWidget(appWidgetId, views)
     }
 
