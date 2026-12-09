@@ -16,7 +16,7 @@ export function getAppVersion(): string {
   try {
     // expo-application di-require malas: meng-import-nya di atas file
     // memanggil native module `ExpoApplication` saat modul dimuat, dan
-    // di Expo Go modul itu tidak selalu ada (crash startup). Di sini
+    // di lingkungan tanpa modul native, modul itu tidak selalu ada (crash startup). Di sini
     // require hanya jalan bila versi dari expoConfig tidak ada.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const Application = require('expo-application') as {
