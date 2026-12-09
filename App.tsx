@@ -18,6 +18,7 @@ import {
   setupNotifications,
 } from './src/lib/notifications';
 import { refreshWidgetData } from './src/lib/widgetData';
+import { ErrorBoundary } from './src/components/ErrorBoundary';
 import { decodeSharedLink } from './src/lib/shareCodec';
 import { useFonts } from 'expo-font';
 import {
@@ -670,7 +671,12 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ZeitplanProvider>
-        <Shell />
+        {/* Error Boundary (revisi v2.1.6): error render di layar mana
+            pun ditangkap di sini dan menampilkan layar pemulihan,
+            bukan mematikan aplikasi ("Zeitplan telah berhenti"). */}
+        <ErrorBoundary>
+          <Shell />
+        </ErrorBoundary>
       </ZeitplanProvider>
     </SafeAreaProvider>
   );
