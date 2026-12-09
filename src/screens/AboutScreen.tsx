@@ -297,10 +297,16 @@ export default function AboutScreen({
               kode QR tetap terbaca): judul + gambar QRIS + merchant +
               petunjuk. Tombol di luar kartu supaya tidak ikut tertangkap. */}
           <View ref={qrisShotRef} collapsable={false} style={styles.qrisShot}>
-            <Text style={[styles.qrisTitle, { color: theme.text }]}>Dukung Zeitplan</Text>
+            {/* Teks di dalam kartu QRIS memakai warna GELAP tetap (bukan
+                theme.text/theme.muted): kartu ini latarnya selalu putih
+                (#FFFFFF, supaya kode QR terbaca dan hasil simpan konsisten).
+                Revisi v2.1.5: di mode gelap, theme.text putih di atas kartu
+                putih membuat "Dukung Zeitplan" dan "ARYADANA" tidak
+                kelihatan, dan petunjuknya hampir tidak terbaca. */}
+            <Text style={[styles.qrisTitle, { color: '#03195B' }]}>Dukung Zeitplan</Text>
             <Image source={QRIS_IMAGE} style={styles.qrisImage} resizeMode="contain" />
-            <Text style={[styles.qrisMerchant, { color: theme.text }]}>ARYADANA</Text>
-            <Text style={[styles.qrisHint, { color: theme.muted }]}>
+            <Text style={[styles.qrisMerchant, { color: '#03195B' }]}>ARYADANA</Text>
+            <Text style={[styles.qrisHint, { color: '#4B5E80' }]}>
               Pindai dengan e-wallet atau m-banking, nominal bebas.
             </Text>
           </View>
