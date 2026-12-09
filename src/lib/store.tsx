@@ -16,18 +16,50 @@ import type {
   AccountInfo,
   AgendaItem,
   Category,
+  ImportedSchedule,
   NoteBlock,
   NoteItem,
   Priority,
+  SharedSchedule,
   TaskItem,
   ZeitplanState,
 } from '../types';
+import type { DecodedSharedSchedule } from './shareCodec';
 
 const STORAGE_KEY = '@zeitplan/v1';
 const THEME_KEY = '@zeitplan/theme-mode';
 const ACCOUNT_KEY = '@zeitplan/account';
 /** Penanda migrasi tema satu kali (lihat pemakaian di bawah). */
 const THEME_MIGRATED_KEY = '@zeitplan/theme-migrated-dark-default';
+/**
+ * Penanda migrasi data per-akun satu kali (revisi v2.1.3): berisi kunci
+ * akun yang menerima data lama dari STORAGE_KEY. Mencegah data lama
+ * disalin ke akun KEDUA bila pengguna berganti akun setelah migrasi.
+ * Kunci lama STORAGE_KEY sendiri TIDAK dihapus (cadangan keselamatan).
+ */
+const MIGRATED_KEY = '@zeitplan/v1:migrated-to';
+
+/**
+ * Kunci AsyncStorage data PER AKUN (revisi v2.1.3, perbaikan item 13):
+ * sebelum revisi ini SELURUH data (agenda/tugas/catatan/streak) disimpan
+ * di satu kunci `@zeitplan/v1` tanpa membedakan akun, sehingga data yang
+ * dibuat saat login Google ikut muncul saat login akun lain / tanpa akun.
+ * Sekarang tiap akun punya kunci sendiri:
+ * - Google: `@zeitplan/v1:google:<googleId>`
+ * - Tamu (tanpa akun, satu profil lokal per HP): `@zeitplan/v1:guest`
+ * - Belum login: kunci lama (data dibaca dari sana, lalu dimigrasikan
+ *   ke kunci akun saat login pertama setelah update).
+ * Sinkronisasi antar-perangkat TIDAK ada di sini (lihat penjelasan di
+ * laporan v2.1.3): data tetap tersimpan lokal per HP, hanya dipisah
+ * per akun supaya tidak bocor antar-akun di HP yang sama.
+ */
+function accountDataKey(account: AccountInfo | null): string {
+  if (!account) return STORAGE_KEY;
+  if (account.mode === 'google' && account.googleId) {
+    return `@zeitplan/v1:google:${account.googleId}`;
+  }
+  return '@zeitplan/v1:guest';
+}
 
 /** Username hanya boleh diganti 1x per 7 hari. */
 const USERNAME_CHANGE_DAYS = 7;
@@ -118,15 +150,19 @@ interface StoreApi {
   account: AccountInfo | null;
   /** true bila info akun sudah dibaca dari penyimpanan lokal. */
   authReady: boolean;
-  loginGuest: (name: string) => void;
+  loginGuest: (name: string) => Promise<void>;
   loginGoogle: (profile: {
     name: string;
     email: string;
     photoUri: string | null;
     googleId: string;
-  }) => void;
-  /** Keluar akun. Data jadwal/tugas/catatan tetap tersimpan di HP. */
-  logout: () => void;
+  }) => Promise<void>;
+  /**
+   * Keluar akun. Data jadwal/tugas/catatan akun ini tetap tersimpan
+   * di HP (di kunci datanya sendiri) dan muncul lagi bila login
+   * dengan akun yang sama. Data akun lain tidak ikut tampil.
+   */
+  logout: () => Promise<void>;
   /**
    * Ganti username, maks. 1x per 7 hari. Mengembalikan ok=false beserta
    * tanggal kapan boleh ganti lagi bila belum seminggu.
@@ -161,6 +197,30 @@ interface StoreApi {
   /** Ubah agenda yang sudah ada (dipakai pop-up edit agenda). */
   updateAgenda: (id: string, patch: Partial<AgendaItem>) => void;
   deleteAgenda: (id: string) => void;
+  // --- Jadwal bersama (revisi v2.1.3, permintaan arya item 6) ---
+  /** Buat jadwal bersama baru (nama wajib diisi); mengembalikan id-nya, null bila nama kosong. */
+  createSharedSchedule: (name: string) => string | null;
+  updateSharedSchedule: (id: string, patch: Partial<SharedSchedule>) => void;
+  deleteSharedSchedule: (id: string) => void;
+  addSharedAgenda: (scheduleId: string, item: Omit<AgendaItem, 'id'>) => void;
+  updateSharedAgenda: (scheduleId: string, agendaId: string, patch: Partial<AgendaItem>) => void;
+  deleteSharedAgenda: (scheduleId: string, agendaId: string) => void;
+  addSharedTask: (scheduleId: string, task: Omit<TaskItem, 'id' | 'createdAt' | 'done'>) => void;
+  updateSharedTask: (scheduleId: string, taskId: string, patch: Partial<TaskItem>) => void;
+  deleteSharedTask: (scheduleId: string, taskId: string) => void;
+  /** Centang tugas di jadwal bersama — sinkron dua arah dengan sub-tugas, TANPA streak. */
+  toggleSharedTask: (scheduleId: string, taskId: string) => void;
+  toggleSharedSubtask: (scheduleId: string, taskId: string, subtaskId: string) => void;
+  addSharedSubtask: (scheduleId: string, taskId: string, label: string) => void;
+  deleteSharedSubtask: (scheduleId: string, taskId: string, subtaskId: string) => void;
+  /**
+   * Impor jadwal dari tautan berbagi (hasil decode yang sudah divalidasi).
+   * Bila jadwal dengan nama + pembuat yang sama sudah ada, isinya DITIMPA
+   * (bukan diduplikat). Mengembalikan id jadwal hasil impor.
+   */
+  importSharedSchedule: (decoded: DecodedSharedSchedule, sourceLink: string) => string;
+  /** Hapus satu jadwal yang dibagikan dari daftar impor. */
+  deleteImportedSchedule: (id: string) => void;
   addNote: (title: string, body: string, topic: string, photos?: string[], blocks?: NoteBlock[]) => void;
   updateNote: (id: string, patch: Partial<NoteItem>) => void;
   /** Hapus catatan -> pindah ke Sampah (bisa dipulihkan 30 hari). */
@@ -170,6 +230,13 @@ interface StoreApi {
   deleteNoteForever: (id: string) => void;
   toggleNoteLock: (id: string, locked: boolean) => void;
   clearAll: () => void;
+  /**
+   * Ganti SELURUH data akun yang sedang aktif dengan state hasil
+   * pemulihan file cadangan (dipakai tombol "Pulihkan dari file
+   * cadangan"). Data akun lain tidak tersentuh. Akun yang sedang
+   * login TIDAK berubah — hanya datanya yang diganti.
+   */
+  importState: (next: ZeitplanState) => void;
 }
 
 const StoreContext = createContext<StoreApi | null>(null);
@@ -184,7 +251,30 @@ const EMPTY_STATE: ZeitplanState = {
   lockPatternHash: null,
   lockSecurityQuestionId: null,
   lockSecurityAnswerHash: null,
+  sharedSchedules: [],
+  importedSchedules: [],
 };
+
+/**
+ * Lengkapi field jadwal bersama pada data lama (sebelum v2.1.3) yang
+ * belum punya array tersebut — dipakai di semua jalur muat state.
+ */
+function withSharingDefaults(s: ZeitplanState): ZeitplanState {
+  return {
+    ...s,
+    sharedSchedules: s.sharedSchedules ?? [],
+    importedSchedules: s.importedSchedules ?? [],
+  };
+}
+
+/** Terapkan perubahan pada SATU jadwal bersama di dalam daftar. */
+function mapSharedSchedule(
+  schedules: SharedSchedule[] | undefined,
+  id: string,
+  fn: (sc: SharedSchedule) => SharedSchedule,
+): SharedSchedule[] {
+  return (schedules ?? []).map((sc) => (sc.id === id ? fn(sc) : sc));
+}
 
 function parseThemeMode(raw: string | null): ThemeMode {
   if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
@@ -206,24 +296,83 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
   const [systemScheme, setSystemScheme] = useState<'light' | 'dark' | null>(
     Appearance.getColorScheme(),
   );
+  /**
+   * Kunci data akun yang SEDANG aktif (lihat accountDataKey). Semua
+   * penulisan state memakai kunci ini. Ref (bukan state) supaya efek
+   * simpan selalu membaca nilai terbaru tanpa perlu jadi dependensi.
+   */
+  const dataKeyRef = useRef<string>(STORAGE_KEY);
+  /**
+   * true selama pergantian akun (login/logout) sedang memuat data akun
+   * tujuan. Efek simpan TIDAK menulis selama flag ini menyala, supaya
+   * state peralihan (kosong) tidak menimpa data akun tujuan sebelum
+   * data aslinya selesai dimuat.
+   */
+  const switchingRef = useRef(false);
+  /**
+   * Ref ke state terbaru — dibaca callback async (ganti akun / logout)
+   * supaya data akun lama yang disimpan adalah data TERAKHIR, bukan
+   * hasil closure basi dari render sebelumnya.
+   */
+  const stateRef = useRef<ZeitplanState>(EMPTY_STATE);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     (async () => {
       try {
-        const raw = await AsyncStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw) as ZeitplanState;
-          setState({ ...parsed, notes: purgeOldTrash(parsed.notes ?? []) });
-        } else {
-          // Instalasi baru: KOSONG, tanpa data contoh (revisi v2.1.2,
-          // permintaan arya). Data contoh dan "Muat ulang data contoh"
-          // sudah dihapus dari aplikasi.
-          setState(EMPTY_STATE);
+        // 1) Akun dulu, karena kunci data bergantung pada akun.
+        let nextAccount: AccountInfo | null = null;
+        try {
+          nextAccount = parseAccount(await AsyncStorage.getItem(ACCOUNT_KEY));
+        } catch {
+          nextAccount = null;
         }
+        // 2) Data akun itu (atau data lama bila belum login).
+        const targetKey = accountDataKey(nextAccount);
+        const targetRaw = await AsyncStorage.getItem(targetKey);
+        let nextState: ZeitplanState | null = null;
+        if (targetRaw) {
+          try {
+            const parsed = JSON.parse(targetRaw) as ZeitplanState;
+            nextState = withSharingDefaults({ ...parsed, notes: purgeOldTrash(parsed.notes ?? []) });
+          } catch {
+            nextState = null;
+          }
+        }
+        // 3) Migrasi satu kali: akun ini belum punya data, tapi kunci
+        // lama masih punya data DAN belum dimigrasikan ke akun lain —
+        // salin data lama ke kunci akun ini. Kunci lama dipertahankan
+        // sebagai cadangan; marker mencegah penyalinan kedua.
+        if (!nextState && targetKey !== STORAGE_KEY) {
+          const legacyRaw = await AsyncStorage.getItem(STORAGE_KEY);
+          const migratedTo = await AsyncStorage.getItem(MIGRATED_KEY);
+          if (legacyRaw && (!migratedTo || migratedTo === targetKey)) {
+            try {
+              const parsed = JSON.parse(legacyRaw) as ZeitplanState;
+              nextState = withSharingDefaults({ ...parsed, notes: purgeOldTrash(parsed.notes ?? []) });
+              await AsyncStorage.setItem(targetKey, legacyRaw);
+              await AsyncStorage.setItem(MIGRATED_KEY, targetKey);
+            } catch {
+              // Data lama rusak — mulai kosong, jangan crash.
+              nextState = null;
+            }
+          }
+        }
+        // 4) Instalasi baru / akun baru tanpa data: KOSONG, tanpa data
+        // contoh (revisi v2.1.2, permintaan arya).
+        dataKeyRef.current = targetKey;
+        setAccount(nextAccount);
+        setState(nextState ?? EMPTY_STATE);
       } catch {
         setState(EMPTY_STATE);
       } finally {
         setLoaded(true);
+        // Akun sudah dimuat di IIFE ini (langkah 1), jadi authReady
+        // ikut selesai di sini — IIFE pemuat akun terpisah dihapus
+        // (revisi v2.1.3) supaya tidak ada dua sumber akun.
+        setAuthReady(true);
       }
     })();
     (async () => {
@@ -248,16 +397,6 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
         // biarkan default 'dark'
       }
     })();
-    (async () => {
-      try {
-        const raw = await AsyncStorage.getItem(ACCOUNT_KEY);
-        setAccount(parseAccount(raw));
-      } catch {
-        setAccount(null);
-      } finally {
-        setAuthReady(true);
-      }
-    })();
   }, []);
 
   // Ikuti perubahan tema sistem HP saat mode = 'system'.
@@ -268,10 +407,20 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     return () => sub.remove();
   }, []);
 
+  /**
+   * Simpan otomatis setiap kali data berubah — ke kunci data akun yang
+   * SEDANG aktif (dataKeyRef), BUKAN ke kunci lama. Tidak menulis bila
+   * belum login (tidak ada akun aktif: tidak ada data yang boleh
+   * disimpan ke kunci lama) dan tidak menulis selama pergantian akun
+   * (switchingRef) supaya state peralihan tidak menimpa data akun tujuan.
+   */
   useEffect(() => {
-    if (!loaded) return;
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => undefined);
-  }, [state, loaded]);
+    if (!loaded || switchingRef.current) return;
+    if (!account) return;
+    AsyncStorage.setItem(dataKeyRef.current, JSON.stringify(state)).catch(
+      () => undefined,
+    );
+  }, [state, loaded, account]);
 
   /**
    * Migrasi SATU KALI (rombakan layar Catatan 2026-12-08): pola kunci
@@ -312,20 +461,86 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     [themeMode, systemScheme],
   );
 
+  /**
+   * Ganti akun (dipakai loginGuest & loginGoogle). Urutan ini penting:
+   * 1) simpan dulu data akun LAMA ke kunci lamanya (efek simpan sudah
+   *    menulis berkala, tapi tulis eksplisit di sini supaya tidak ada
+   *    perubahan terakhir yang tertinggal);
+   * 2) muat data akun TUJUAN dari kunci datanya (atau migrasi dari
+   *    kunci lama bila akun ini belum punya data dan kunci lama belum
+   *    dimigrasikan ke akun lain);
+   * 3) BARU ganti akun + state bersamaan — layar utama baru tampil
+   *    setelah data akun tujuan siap, jadi tidak ada kilasan data
+   *    akun lama di layar akun baru.
+   * Mengembalikan akun baru supaya pemanggil bisa memakai hasilnya.
+   */
+  const switchAccount = useCallback(
+    async (next: AccountInfo): Promise<AccountInfo> => {
+      switchingRef.current = true;
+      try {
+        // 1) Simpan data akun lama (bila sedang login).
+        if (account) {
+          await AsyncStorage.setItem(
+            dataKeyRef.current,
+            JSON.stringify(stateRef.current),
+          ).catch(() => undefined);
+        }
+        // 2) Muat data akun tujuan.
+        const targetKey = accountDataKey(next);
+        let nextState: ZeitplanState | null = null;
+        const targetRaw = await AsyncStorage.getItem(targetKey);
+        if (targetRaw) {
+          try {
+            const parsed = JSON.parse(targetRaw) as ZeitplanState;
+            nextState = withSharingDefaults({ ...parsed, notes: purgeOldTrash(parsed.notes ?? []) });
+          } catch {
+            nextState = null;
+          }
+        }
+        if (!nextState) {
+          const legacyRaw = await AsyncStorage.getItem(STORAGE_KEY);
+          const migratedTo = await AsyncStorage.getItem(MIGRATED_KEY);
+          if (legacyRaw && (!migratedTo || migratedTo === targetKey)) {
+            try {
+              const parsed = JSON.parse(legacyRaw) as ZeitplanState;
+              nextState = withSharingDefaults({ ...parsed, notes: purgeOldTrash(parsed.notes ?? []) });
+              await AsyncStorage.setItem(targetKey, legacyRaw);
+              await AsyncStorage.setItem(MIGRATED_KEY, targetKey);
+            } catch {
+              nextState = null;
+            }
+          }
+        }
+        // 3) Ganti akun + state bersamaan.
+        dataKeyRef.current = targetKey;
+        persistAccount(next);
+        setState(nextState ?? { ...EMPTY_STATE, userName: next.name });
+        return next;
+      } finally {
+        switchingRef.current = false;
+      }
+    },
+    [account, persistAccount],
+  );
+
   const loginGuest = useCallback(
-    (name: string) => {
+    async (name: string) => {
       const clean = name.trim();
       if (!clean) return;
-      persistAccount({ ...defaultAccount(), mode: 'guest', name: clean });
-      setState((s) => ({ ...s, userName: clean }));
+      await switchAccount({ ...defaultAccount(), mode: 'guest', name: clean });
     },
-    [persistAccount],
+    [switchAccount],
   );
 
   const loginGoogle = useCallback(
-    (profile: { name: string; email: string; photoUri: string | null; googleId: string }) => {
+    async (profile: {
+      name: string;
+      email: string;
+      photoUri: string | null;
+      googleId: string;
+    }) => {
       const clean = profile.name.trim() || 'Pengguna Google';
-      persistAccount({
+      await switchAccount({
         ...defaultAccount(),
         mode: 'google',
         name: clean,
@@ -333,15 +548,34 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
         photoUri: profile.photoUri,
         googleId: profile.googleId,
       });
-      setState((s) => ({ ...s, userName: clean }));
     },
-    [persistAccount],
+    [switchAccount],
   );
 
-  const logout = useCallback(() => {
-    setAccount(null);
-    AsyncStorage.removeItem(ACCOUNT_KEY).catch(() => undefined);
-  }, []);
+  /**
+   * Keluar akun: simpan dulu data akun ini ke kunci datanya, lalu
+   * kosongkan state di memori dan kembalikan kunci data ke kunci lama
+   * (supaya efek simpan — yang tidak menulis saat tidak ada akun —
+   * tidak menimpa apa pun). Data akun ini tetap tersimpan dan muncul
+   * lagi bila login dengan akun yang sama.
+   */
+  const logout = useCallback(async () => {
+    switchingRef.current = true;
+    try {
+      if (account) {
+        await AsyncStorage.setItem(
+          dataKeyRef.current,
+          JSON.stringify(stateRef.current),
+        ).catch(() => undefined);
+      }
+      await AsyncStorage.removeItem(ACCOUNT_KEY).catch(() => undefined);
+      dataKeyRef.current = STORAGE_KEY;
+      setAccount(null);
+      setState(EMPTY_STATE);
+    } finally {
+      switchingRef.current = false;
+    }
+  }, [account]);
 
   const setUserName = useCallback(
     (name: string): { ok: boolean; nextAllowed?: string } => {
@@ -460,7 +694,18 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
         ...s,
         completedDates,
         tasks: s.tasks.map((t) =>
-          t.id === id ? { ...t, done, completedAt } : t,
+          t.id === id
+            ? {
+                ...t,
+                done,
+                completedAt,
+                // Sinkron dua arah (revisi v2.1.3, permintaan arya
+                // item 7): mencentang tugas ikut mencentang SEMUA
+                // sub-tugasnya; membatalkan centang tugas ikut
+                // membatalkan centang semua sub-tugasnya.
+                checklist: t.checklist.map((c) => ({ ...c, done })),
+              }
+            : t,
         ),
       };
     });
@@ -510,31 +755,93 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  /**
+   * Centang/batalkan satu sub-tugas — sinkron dua arah (revisi v2.1.3,
+   * permintaan arya item 7):
+   * - Bila SEMUA sub-tugas jadi tercentang, tugas ikut tercentang
+   *   otomatis (lengkap dengan pencatatan streak seperti toggleTask).
+   * - Bila ada sub-tugas yang dibatalkan padahal tugas sedang selesai,
+   *   tugas ikut tidak tercentang (dan harinya dihapus dari riwayat
+   *   streak dengan aturan aman yang sama seperti toggleTask).
+   */
   const toggleSubtask = useCallback((taskId: string, subtaskId: string) => {
-    setState((s) => ({
-      ...s,
-      tasks: s.tasks.map((t) =>
-        t.id === taskId
-          ? {
-              ...t,
-              checklist: t.checklist.map((c) =>
-                c.id === subtaskId ? { ...c, done: !c.done } : c,
-              ),
-            }
-          : t,
-      ),
-    }));
+    setState((s) => {
+      const task = s.tasks.find((t) => t.id === taskId);
+      if (!task) return s;
+      const checklist = task.checklist.map((c) =>
+        c.id === subtaskId ? { ...c, done: !c.done } : c,
+      );
+      const allDone = checklist.length > 0 && checklist.every((c) => c.done);
+      let done = task.done;
+      let completedAt = task.completedAt;
+      let completedDates = s.completedDates;
+      const today = todayKey();
+      if (allDone && !task.done) {
+        done = true;
+        completedAt = today;
+        completedDates = Array.from(new Set([...s.completedDates, today]));
+      } else if (!allDone && task.done) {
+        done = false;
+        completedAt = undefined;
+        const day = task.completedAt;
+        if (day) {
+          const stillDoneThatDay = s.tasks.some(
+            (t) => t.id !== taskId && t.done && t.completedAt === day,
+          );
+          if (!stillDoneThatDay) {
+            completedDates = s.completedDates.filter((d) => d !== day);
+          }
+        }
+      }
+      return {
+        ...s,
+        completedDates,
+        tasks: s.tasks.map((t) =>
+          t.id === taskId ? { ...t, checklist, done, completedAt } : t,
+        ),
+      };
+    });
   }, []);
 
   const addSubtask = useCallback((taskId: string, label: string) => {
-    setState((s) => ({
-      ...s,
-      tasks: s.tasks.map((t) =>
-        t.id === taskId
-          ? { ...t, checklist: [...t.checklist, { id: uid(), label, done: false }] }
-          : t,
-      ),
-    }));
+    setState((s) => {
+      const task = s.tasks.find((t) => t.id === taskId);
+      if (!task) return s;
+      // Menambah sub-tugas baru (belum selesai) ke tugas yang sedang
+      // selesai berarti tugas itu belum tuntas lagi — tugas ikut tidak
+      // tercentang (aturan sinkron dua arah, revisi v2.1.3) dan harinya
+      // dihapus dari riwayat streak dengan aturan aman yang sama.
+      let completedDates = s.completedDates;
+      let done = task.done;
+      let completedAt = task.completedAt;
+      if (task.done) {
+        done = false;
+        completedAt = undefined;
+        const day = task.completedAt;
+        if (day) {
+          const stillDoneThatDay = s.tasks.some(
+            (t) => t.id !== taskId && t.done && t.completedAt === day,
+          );
+          if (!stillDoneThatDay) {
+            completedDates = s.completedDates.filter((d) => d !== day);
+          }
+        }
+      }
+      return {
+        ...s,
+        completedDates,
+        tasks: s.tasks.map((t) =>
+          t.id === taskId
+            ? {
+                ...t,
+                done,
+                completedAt,
+                checklist: [...t.checklist, { id: uid(), label, done: false }],
+              }
+            : t,
+        ),
+      };
+    });
   }, []);
 
   const deleteSubtask = useCallback((taskId: string, subtaskId: string) => {
@@ -561,6 +868,281 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
 
   const deleteAgenda = useCallback((id: string) => {
     setState((s) => ({ ...s, agenda: s.agenda.filter((a) => a.id !== id) }));
+  }, []);
+
+  // ---------- Jadwal bersama (revisi v2.1.3, permintaan arya item 6) ----------
+  // Jadwal bersama disimpan TERPISAH dari agenda/tugas utama (field
+  // sharedSchedules / importedSchedules di state). Notifikasi & streak
+  // TIDAK berlaku untuk isi jadwal bersama — hanya untuk jadwal pribadi.
+
+  const createSharedSchedule = useCallback(
+    (name: string): string | null => {
+      const clean = name.trim();
+      if (!clean) return null;
+      const id = uid();
+      const now = todayKey();
+      const item: SharedSchedule = {
+        id,
+        name: clean,
+        ownerName: account?.name?.trim() || state.userName?.trim() || 'Pengguna',
+        agenda: [],
+        tasks: [],
+        createdAt: now,
+        updatedAt: now,
+      };
+      setState((s) => ({
+        ...s,
+        sharedSchedules: [...(s.sharedSchedules ?? []), item],
+      }));
+      return id;
+    },
+    [account, state.userName],
+  );
+
+  const updateSharedSchedule = useCallback((id: string, patch: Partial<SharedSchedule>) => {
+    setState((s) => ({
+      ...s,
+      sharedSchedules: mapSharedSchedule(s.sharedSchedules, id, (sc) => ({
+        ...sc,
+        ...patch,
+        updatedAt: todayKey(),
+      })),
+    }));
+  }, []);
+
+  const deleteSharedSchedule = useCallback((id: string) => {
+    setState((s) => ({
+      ...s,
+      sharedSchedules: (s.sharedSchedules ?? []).filter((sc) => sc.id !== id),
+    }));
+  }, []);
+
+  const addSharedAgenda = useCallback((scheduleId: string, item: Omit<AgendaItem, 'id'>) => {
+    setState((s) => ({
+      ...s,
+      sharedSchedules: mapSharedSchedule(s.sharedSchedules, scheduleId, (sc) => ({
+        ...sc,
+        agenda: [...sc.agenda, { ...item, id: uid() }],
+        updatedAt: todayKey(),
+      })),
+    }));
+  }, []);
+
+  const updateSharedAgenda = useCallback(
+    (scheduleId: string, agendaId: string, patch: Partial<AgendaItem>) => {
+      setState((s) => ({
+        ...s,
+        sharedSchedules: mapSharedSchedule(s.sharedSchedules, scheduleId, (sc) => ({
+          ...sc,
+          agenda: sc.agenda.map((a) => (a.id === agendaId ? { ...a, ...patch } : a)),
+          updatedAt: todayKey(),
+        })),
+      }));
+    },
+    [],
+  );
+
+  const deleteSharedAgenda = useCallback((scheduleId: string, agendaId: string) => {
+    setState((s) => ({
+      ...s,
+      sharedSchedules: mapSharedSchedule(s.sharedSchedules, scheduleId, (sc) => ({
+        ...sc,
+        agenda: sc.agenda.filter((a) => a.id !== agendaId),
+        updatedAt: todayKey(),
+      })),
+    }));
+  }, []);
+
+  const addSharedTask = useCallback(
+    (scheduleId: string, task: Omit<TaskItem, 'id' | 'createdAt' | 'done'>) => {
+      const item: TaskItem = {
+        ...task,
+        id: uid(),
+        createdAt: todayKey(),
+        done: false,
+      };
+      setState((s) => ({
+        ...s,
+        sharedSchedules: mapSharedSchedule(s.sharedSchedules, scheduleId, (sc) => ({
+          ...sc,
+          tasks: [item, ...sc.tasks],
+          updatedAt: todayKey(),
+        })),
+      }));
+    },
+    [],
+  );
+
+  const updateSharedTask = useCallback(
+    (scheduleId: string, taskId: string, patch: Partial<TaskItem>) => {
+      setState((s) => ({
+        ...s,
+        sharedSchedules: mapSharedSchedule(s.sharedSchedules, scheduleId, (sc) => ({
+          ...sc,
+          tasks: sc.tasks.map((t) => (t.id === taskId ? { ...t, ...patch } : t)),
+          updatedAt: todayKey(),
+        })),
+      }));
+    },
+    [],
+  );
+
+  const deleteSharedTask = useCallback((scheduleId: string, taskId: string) => {
+    setState((s) => ({
+      ...s,
+      sharedSchedules: mapSharedSchedule(s.sharedSchedules, scheduleId, (sc) => ({
+        ...sc,
+        tasks: sc.tasks.filter((t) => t.id !== taskId),
+        updatedAt: todayKey(),
+      })),
+    }));
+  }, []);
+
+  /**
+   * Centang tugas di jadwal bersama — sinkron dua arah dengan sub-tugas
+   * (pola yang sama seperti toggleTask, TETAPI tanpa streak: tugas
+   * jadwal bersama tidak masuk hitungan streak tugas pribadi).
+   */
+  const toggleSharedTask = useCallback((scheduleId: string, taskId: string) => {
+    setState((s) => ({
+      ...s,
+      sharedSchedules: mapSharedSchedule(s.sharedSchedules, scheduleId, (sc) => ({
+        ...sc,
+        tasks: sc.tasks.map((t) => {
+          if (t.id !== taskId) return t;
+          const done = !t.done;
+          return { ...t, done, checklist: t.checklist.map((c) => ({ ...c, done })) };
+        }),
+        updatedAt: todayKey(),
+      })),
+    }));
+  }, []);
+
+  const toggleSharedSubtask = useCallback(
+    (scheduleId: string, taskId: string, subtaskId: string) => {
+      setState((s) => ({
+        ...s,
+        sharedSchedules: mapSharedSchedule(s.sharedSchedules, scheduleId, (sc) => ({
+          ...sc,
+          tasks: sc.tasks.map((t) => {
+            if (t.id !== taskId) return t;
+            const checklist = t.checklist.map((c) =>
+              c.id === subtaskId ? { ...c, done: !c.done } : c,
+            );
+            // Semua sub-tugas tercentang -> tugas ikut tercentang;
+            // ada yang dibatalkan -> tugas ikut tidak tercentang.
+            const done =
+              checklist.length === 0
+                ? t.done
+                : checklist.every((c) => c.done);
+            return { ...t, checklist, done };
+          }),
+          updatedAt: todayKey(),
+        })),
+      }));
+    },
+    [],
+  );
+
+  const addSharedSubtask = useCallback(
+    (scheduleId: string, taskId: string, label: string) => {
+      const clean = label.trim();
+      if (!clean) return;
+      setState((s) => ({
+        ...s,
+        sharedSchedules: mapSharedSchedule(s.sharedSchedules, scheduleId, (sc) => ({
+          ...sc,
+          tasks: sc.tasks.map((t) =>
+            t.id === taskId
+              ? {
+                  ...t,
+                  // Sub-tugas baru belum selesai, jadi tugas belum tuntas.
+                  done: false,
+                  checklist: [...t.checklist, { id: uid(), label: clean, done: false }],
+                }
+              : t,
+          ),
+          updatedAt: todayKey(),
+        })),
+      }));
+    },
+    [],
+  );
+
+  const deleteSharedSubtask = useCallback(
+    (scheduleId: string, taskId: string, subtaskId: string) => {
+      setState((s) => ({
+        ...s,
+        sharedSchedules: mapSharedSchedule(s.sharedSchedules, scheduleId, (sc) => ({
+          ...sc,
+          tasks: sc.tasks.map((t) =>
+            t.id === taskId
+              ? { ...t, checklist: t.checklist.filter((c) => c.id !== subtaskId) }
+              : t,
+          ),
+          updatedAt: todayKey(),
+        })),
+      }));
+    },
+    [],
+  );
+
+  /**
+   * Impor jadwal dari tautan berbagi. Dibaca dari stateRef (bukan dari
+   * closure setState) supaya id hasil impor bisa dikembalikan secara
+   * sinkron — pemanggil (deep link) langsung menavigasi ke tabel jadwal
+   * yang baru diimpor. Jadwal dengan nama + pembuat yang sama DITIMPA
+   * isinya, bukan diduplikat.
+   */
+  const importSharedSchedule = useCallback(
+    (decoded: DecodedSharedSchedule, sourceLink: string): string => {
+      const now = todayKey();
+      const list = stateRef.current.importedSchedules ?? [];
+      const existing = list.find(
+        (im) => im.name === decoded.name && im.sharedBy === decoded.sharedBy,
+      );
+      const agenda: AgendaItem[] = decoded.agenda.map((a) => ({ ...a, id: uid() }));
+      const tasks: TaskItem[] = decoded.tasks.map((t) => ({
+        ...t,
+        id: uid(),
+        createdAt: now,
+        checklist: t.checklist.map((c) => ({ ...c, id: uid() })),
+      }));
+      if (existing) {
+        setState((s) => ({
+          ...s,
+          importedSchedules: (s.importedSchedules ?? []).map((im) =>
+            im.id === existing.id
+              ? { ...im, agenda, tasks, importedAt: now, sourceLink }
+              : im,
+          ),
+        }));
+        return existing.id;
+      }
+      const id = uid();
+      const item: ImportedSchedule = {
+        id,
+        name: decoded.name,
+        sharedBy: decoded.sharedBy,
+        agenda,
+        tasks,
+        importedAt: now,
+        sourceLink,
+      };
+      setState((s) => ({
+        ...s,
+        importedSchedules: [item, ...(s.importedSchedules ?? [])],
+      }));
+      return id;
+    },
+    [],
+  );
+
+  const deleteImportedSchedule = useCallback((id: string) => {
+    setState((s) => ({
+      ...s,
+      importedSchedules: (s.importedSchedules ?? []).filter((im) => im.id !== id),
+    }));
   }, []);
 
   const addNote = useCallback((title: string, body: string, topic: string, photos?: string[], blocks?: NoteBlock[]) => {
@@ -612,6 +1194,11 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  /**
+   * Hapus SEMUA data akun yang sedang aktif (agenda/tugas/catatan/
+   * streak). Hanya menghapus data akun ini — data akun lain di kunci
+   * datanya masing-masing TIDAK ikut terhapus (revisi v2.1.3).
+   */
   const clearAll = useCallback(() => {
     const empty: ZeitplanState = {
       ...EMPTY_STATE,
@@ -619,8 +1206,27 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
       seededAt: todayKey(),
     };
     setState(empty);
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(empty)).catch(() => undefined);
-  }, [state.userName]);
+    if (account) {
+      AsyncStorage.setItem(dataKeyRef.current, JSON.stringify(empty)).catch(
+        () => undefined,
+      );
+    }
+  }, [state.userName, account]);
+
+  /**
+   * Pulihkan data dari file cadangan: ganti seluruh state akun aktif
+   * dengan state hasil parse (sudah divalidasi di backup.ts).
+   * Normalisasi diterapkan (field jadwal bersama + sampah lama)
+   * supaya data lama dari file tetap aman. Efek simpan otomatis
+   * menulis state baru ini ke kunci data akun aktif.
+   */
+  const importState = useCallback((next: ZeitplanState) => {
+    const cleaned = withSharingDefaults({
+      ...next,
+      notes: purgeOldTrash(next.notes ?? []),
+    });
+    setState(cleaned);
+  }, []);
 
   const streak = useMemo(() => computeStreak(state.completedDates), [state.completedDates]);
   const longestStreak = useMemo(
@@ -671,6 +1277,21 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     addAgenda,
     updateAgenda,
     deleteAgenda,
+    createSharedSchedule,
+    updateSharedSchedule,
+    deleteSharedSchedule,
+    addSharedAgenda,
+    updateSharedAgenda,
+    deleteSharedAgenda,
+    addSharedTask,
+    updateSharedTask,
+    deleteSharedTask,
+    toggleSharedTask,
+    toggleSharedSubtask,
+    addSharedSubtask,
+    deleteSharedSubtask,
+    importSharedSchedule,
+    deleteImportedSchedule,
     addNote,
     updateNote,
     deleteNote,
@@ -678,6 +1299,7 @@ export function ZeitplanProvider({ children }: { children: React.ReactNode }) {
     deleteNoteForever,
     toggleNoteLock,
     clearAll,
+    importState,
   };
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
