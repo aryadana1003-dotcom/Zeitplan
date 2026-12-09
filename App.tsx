@@ -4,6 +4,7 @@ import {
   Alert,
   Animated,
   BackHandler,
+  Linking,
   PanResponder,
   StyleSheet,
   Text,
@@ -17,6 +18,7 @@ import {
   setupNotifications,
 } from './src/lib/notifications';
 import { refreshWidgetData } from './src/lib/widgetData';
+import { decodeSharedLink } from './src/lib/shareCodec';
 import { useFonts } from 'expo-font';
 import {
   PlusJakartaSans_400Regular,
@@ -46,6 +48,7 @@ import GuestNameScreen from './src/screens/GuestNameScreen';
 import ThemeScreen from './src/screens/ThemeScreen';
 import AccountScreen from './src/screens/AccountScreen';
 import SharingScreen from './src/screens/SharingScreen';
+import type { SharingEntryView } from './src/screens/SharingScreen';
 import StorageScreen from './src/screens/StorageScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import AboutScreen from './src/screens/AboutScreen';
@@ -106,10 +109,31 @@ function Shell() {
   const clearTasksFilterRequest = useCallback(() => setTasksFilterRequest(null), []);
   const [licensesReturn, setLicensesReturn] = useState<SubPage | null>(null);
   const [authStep, setAuthStep] = useState<'login' | 'guest-name'>('login');
+  /**
+   * Navigasi masuk halaman berbagi jadwal (revisi v2.1.3): tampilan
+   * awal mana yang dibuka ('menu' dari Profil, 'mine'/'imported' dari
+   * pop-up "Jadwal bersama" di layar Jadwal, 'importedTable' dari deep
+   * link). `nonce` dipakai sebagai key supaya SharingScreen me-mount
+   * ulang dengan tampilan awal yang baru tiap kali dibuka.
+   */
+  const [sharingNav, setSharingNav] = useState<{
+    view: SharingEntryView;
+    importedId?: string;
+    nonce: number;
+  } | null>(null);
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useTheme();
-  const { state, loaded, account, authReady, loginGuest, loginGoogle, setNotifPrompted } = useZeitplan();
+  const { state, loaded, account, authReady, loginGuest, loginGoogle, setNotifPrompted, importSharedSchedule } = useZeitplan();
   const notifAskedRef = useRef(false);
+  /** Ref ke akun terbaru (dibaca handler deep link tanpa re-subscribe). */
+  const accountRef = useRef(account);
+  accountRef.current = account;
+  /**
+   * Id jadwal impor dari deep link yang dibuka SEBELUM akun selesai
+   * dimuat / sebelum login — dinavigasikan setelah login berhasil
+   * (lihat efek login di bawah).
+   */
+  const pendingDeepLinkRef = useRef<string | null>(null);
 
   // Tombol kembali Android (revisi v2.1.2): kembali ke lapisan
   // sebelumnya, BUKAN langsung keluar aplikasi. Urutan lapisan:
@@ -277,10 +301,57 @@ function Shell() {
     prevAccountRef.current = account;
     if (account && !prev) {
       setTab('today');
-      setPage(null);
       setAuthStep('login');
+      // Tautan berbagi yang dibuka sebelum login: setelah login
+      // berhasil, langsung buka tabel jadwal yang diimpor itu.
+      const pendingId = pendingDeepLinkRef.current;
+      if (pendingId) {
+        pendingDeepLinkRef.current = null;
+        setSharingNav({ view: 'importedTable', importedId: pendingId, nonce: Date.now() });
+        setPage('sharing');
+      } else {
+        setPage(null);
+      }
     }
   }, [account]);
+
+  /**
+   * Deep link berbagi jadwal (revisi v2.1.3): `zeitplan://bagikan?d=...`
+   * (dari tombol "Buka di aplikasi" di halaman web /bagikan) maupun
+   * tautan web `https://www.zeitplan.my.id/bagikan?d=...` yang dibuka
+   * aplikasi. Tautan di-decode & diimpor, lalu langsung dibuka tabelnya.
+   * Tautan tidak valid -> Alert jujur, tidak ada yang diimpor.
+   * Bila akun belum siap / belum login, impor tetap dilakukan dan
+   * navigasinya ditunda sampai login berhasil (pendingDeepLinkRef).
+   */
+  const handleSharedLink = useCallback((url: string) => {
+    if (!url.includes('bagikan?d=')) return;
+    const decoded = decodeSharedLink(url);
+    if (!decoded) {
+      Alert.alert(
+        'Link jadwal tidak valid',
+        'Tautan jadwal ini rusak atau tidak didukung. Minta pemilik jadwal membagikan ulang tautannya.',
+      );
+      return;
+    }
+    const id = importSharedSchedule(decoded, url);
+    if (accountRef.current) {
+      setSharingNav({ view: 'importedTable', importedId: id, nonce: Date.now() });
+      setPage('sharing');
+    } else {
+      pendingDeepLinkRef.current = id;
+    }
+  }, [importSharedSchedule]);
+
+  useEffect(() => {
+    Linking.getInitialURL()
+      .then((url) => {
+        if (url) handleSharedLink(url);
+      })
+      .catch(() => undefined);
+    const sub = Linking.addEventListener('url', ({ url }) => handleSharedLink(url));
+    return () => sub.remove();
+  }, [handleSharedLink]);
 
   // Data widget OTOMATIS ter-update (revisi 2026-12-08, permintaan
   // arya): setiap kali agenda/tugas berubah, tulis ulang widget.json
@@ -288,8 +359,8 @@ function Shell() {
   // perubahan beruntun. Tombol manual "Perbarui data widget" dihapus.
   // Widget native Android sendiri tetap me-refresh tampilannya paling
   // cepat tiap 30 menit (updatePeriodMillis) — itu batas sistem.
-  // Kegagalan tulis (mis. di Expo Go) ditelan diam-diam: widget hanya
-  // berfungsi di APK hasil build, dan aplikasi tidak boleh crash karenanya.
+  // Kegagalan tulis ditelan diam-diam: widget hanya
+  // berfungsi di aplikasi, dan aplikasi tidak boleh crash karenanya.
   useEffect(() => {
     const timer = setTimeout(() => {
       refreshWidgetData(state).catch(() => {});
@@ -380,7 +451,12 @@ function Shell() {
     return (
       <AppBackground>
         <StatusBar style={isDark ? 'light' : 'dark'} />
-        <SharingScreen onBack={() => setPage(null)} />
+        <SharingScreen
+          key={sharingNav?.nonce ?? 'sharing-default'}
+          initialView={sharingNav?.view ?? 'menu'}
+          initialImportedId={sharingNav?.importedId}
+          onBack={() => setPage(null)}
+        />
       </AppBackground>
     );
   }
@@ -443,7 +519,14 @@ function Shell() {
             onOpenStreakStats={() => setStreakStatsOpen(true)}
           />
         ) : null}
-        {tab === 'schedule' ? <ScheduleScreen /> : null}
+        {tab === 'schedule' ? (
+          <ScheduleScreen
+            onOpenSharing={(view) => {
+              setSharingNav({ view, nonce: Date.now() });
+              setPage('sharing');
+            }}
+          />
+        ) : null}
         {tab === 'tasks' ? (
           <TasksScreen
             filterRequest={tasksFilterRequest}
@@ -453,7 +536,12 @@ function Shell() {
         {tab === 'notes' ? <NotesScreen onOpenEditor={(note) => setNoteEditor({ note })} /> : null}
         {tab === 'profile' ? (
           <ProfileScreen
-            onOpenPage={(p) => setPage(p)}
+            onOpenPage={(p) => {
+              if (p === 'sharing') {
+                setSharingNav({ view: 'menu', nonce: Date.now() });
+              }
+              setPage(p);
+            }}
             onOpenStreakStats={() => setStreakStatsOpen(true)}
             onOpenTasksDone={() => {
               setTasksFilterRequest({ filter: 'selesai', nonce: Date.now() });
@@ -548,7 +636,7 @@ function Shell() {
 
 export default function App() {
   // Pasang handler + channel notifikasi sekali saat startup (revisi
-  // v2.1.2). Aman di Expo Go: bila modul native tidak ada, setup diam saja.
+  // v2.1.2). Aman di lingkungan tanpa modul native: bila modul native tidak ada, setup diam saja.
   useEffect(() => {
     setupNotifications();
   }, []);
