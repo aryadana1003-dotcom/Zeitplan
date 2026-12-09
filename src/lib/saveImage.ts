@@ -13,8 +13,16 @@
  * "Coba lagi") supaya penyebabnya terlacak, dan menawarkan "Bagikan"
  * sebagai jalan keluar — lewat lembar berbagi, gambar tetap bisa
  * disimpan pengguna ke galeri secara manual.
+ *
+ * PENTING (revisi v2.1.3 — akar masalah simpan gagal di APK 2.1.2):
+ * di expo-media-library v18 (SDK 58), `saveToLibraryAsync` dari entri
+ * utama ('expo-media-library') adalah stub yang MELEMPAR error
+ * "deprecated — import the legacy API from expo-media-library/legacy".
+ * Karena itu file ini mengimpor dari 'expo-media-library/legacy',
+ * yang memanggil modul native yang sama seperti SDK lama dan
+ * `saveToLibraryAsync`-nya benar-benar menyimpan ke galeri.
  */
-import * as MediaLibrary from 'expo-media-library';
+import * as MediaLibrary from 'expo-media-library/legacy';
 import * as Sharing from 'expo-sharing';
 
 export type SaveImageResult =
@@ -36,11 +44,10 @@ export function errorMessage(err: unknown): string {
 }
 
 /**
- * Apakah error ini menandakan modul native tidak ada (Expo Go)?
- * Di Expo Go, modul native pihak ketiga (view-shot) tidak tersedia
- * sehingga penangkapan gambar melempar error yang menyebut modul
- * native. Di APK, error yang sama tidak akan muncul — jadi pesan
- * "belum bisa di Expo Go" HANYA boleh tampil untuk kasus ini.
+ * Apakah error ini menandakan modul native tidak ada di build ini?
+ * Bila modul native penangkap gambar tidak tersedia, penangkapan
+ * melempar error yang menyebut modul native. Pesan untuk kasus ini
+ * harus generik (tanpa menyebut lingkungan pengembangan apa pun).
  */
 export function isNativeModuleMissingError(err: unknown): boolean {
   const msg = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
