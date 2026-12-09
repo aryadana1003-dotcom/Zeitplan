@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  BackHandler,
   PanResponder,
   StyleSheet,
   Text,
@@ -10,7 +11,11 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { requestNotificationPermission } from './src/lib/notifications';
+import {
+  requestNotificationPermission,
+  rescheduleAllNotifications,
+  setupNotifications,
+} from './src/lib/notifications';
 import { refreshWidgetData } from './src/lib/widgetData';
 import { useFonts } from 'expo-font';
 import {
@@ -103,8 +108,47 @@ function Shell() {
   const [authStep, setAuthStep] = useState<'login' | 'guest-name'>('login');
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useTheme();
-  const { state, account, authReady, loginGuest, loginGoogle, setNotifPrompted } = useZeitplan();
+  const { state, loaded, account, authReady, loginGuest, loginGoogle, setNotifPrompted } = useZeitplan();
   const notifAskedRef = useRef(false);
+
+  // Tombol kembali Android (revisi v2.1.2): kembali ke lapisan
+  // sebelumnya, BUKAN langsung keluar aplikasi. Urutan lapisan:
+  // pop-up streak -> editor catatan -> sub-halaman -> tab lain ->
+  // Hari Ini (baru di sini back berarti keluar aplikasi).
+  // Pop-up CenteredModal sudah menangani back sendiri lewat
+  // onRequestClose; lapis streak di sini menjaga bila modal tertinggal.
+  // Alur login: dari isi-nama-tamu kembali ke layar login.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!account) {
+        if (authStep === 'guest-name') {
+          setAuthStep('login');
+          return true;
+        }
+        return false;
+      }
+      if (streakStatsOpen) {
+        setStreakStatsOpen(false);
+        return true;
+      }
+      if (noteEditor) {
+        setNoteEditor(null);
+        return true;
+      }
+      if (page) {
+        if (page === 'licenses') setPage(licensesReturn);
+        else if (page === 'widget') setPage('settings');
+        else setPage(null);
+        return true;
+      }
+      if (tab !== 'today') {
+        setTab('today');
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [account, authStep, streakStatsOpen, noteEditor, page, licensesReturn, tab]);
 
   // --- Navbar: pill indikator tab aktif (lebar TETAP, hanya
   // translateX yang dianimasikan — semuanya native driver).
@@ -252,6 +296,18 @@ function Shell() {
     }, 800);
     return () => clearTimeout(timer);
   }, [state.agenda, state.tasks]);
+
+  // Notifikasi terjadwal NYATA (revisi v2.1.2): jadwalkan ulang
+  // pengingat agenda/tugas setiap kali datanya berubah (debounce 1
+  // detik) dan saat aplikasi dibuka. Bila izin belum diberikan atau
+  // modul tidak ada, fungsi ini diam saja — aplikasi tetap jalan.
+  useEffect(() => {
+    if (!loaded || !account) return;
+    const timer = setTimeout(() => {
+      rescheduleAllNotifications(state.agenda, state.tasks).catch(() => {});
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [loaded, account, state.agenda, state.tasks]);
 
   if (!authReady) {
     return (
@@ -491,6 +547,12 @@ function Shell() {
 }
 
 export default function App() {
+  // Pasang handler + channel notifikasi sekali saat startup (revisi
+  // v2.1.2). Aman di Expo Go: bila modul native tidak ada, setup diam saja.
+  useEffect(() => {
+    setupNotifications();
+  }, []);
+
   // Muat Plus Jakarta Sans dulu; jangan render teks aplikasi sebelum
   // font siap, supaya tidak ada teks yang sempat tampil dengan font sistem.
   // Kalau pemuatan font gagal (seharusnya tidak terjadi karena font
