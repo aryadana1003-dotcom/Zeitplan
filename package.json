@@ -10,6 +10,7 @@
     "expo-auth-session": "^58.0.20",
     "expo-blur": "~58.0.6",
     "expo-clipboard": "^58.0.4",
+    "expo-document-picker": "~13.1.0",
     "expo-file-system": "~58.0.16",
     "expo-font": "~58.0.12",
     "expo-image-manipulator": "^58.0.16",
