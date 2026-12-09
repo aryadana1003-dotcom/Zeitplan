@@ -204,10 +204,13 @@ export default function NotesScreen({
     const filtered = list.filter((n) => {
       if (applyTopic && topicFilter !== 'Semua' && n.topic !== topicFilter) return false;
       if (q === '') return true;
+      // Revisi v2.1.6 (perbaikan crash): field bisa undefined pada data
+      // lama / file cadangan yang tidak lengkap — toLowerCase() pada
+      // undefined langsung mematikan aplikasi. Pakai '' sebagai gantinya.
       return (
-        n.title.toLowerCase().includes(q) ||
-        n.body.toLowerCase().includes(q) ||
-        n.topic.toLowerCase().includes(q)
+        (n.title ?? '').toLowerCase().includes(q) ||
+        (n.body ?? '').toLowerCase().includes(q) ||
+        (n.topic ?? '').toLowerCase().includes(q)
       );
     });
     // Stabil: yang terpin ke atas, urutan sisanya tetap seperti semula.
