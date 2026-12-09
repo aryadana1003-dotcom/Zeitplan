@@ -55,7 +55,7 @@ export default function TasksScreen({
       membersihkannya dan kunjungan berikutnya kembali ke 'semua'. */
   onFilterRequestConsumed?: () => void;
 }) {
-  const { state, toggleTask, addTask, updateTask, deleteTask, toggleSubtask, addSubtask } =
+  const { state, toggleTask, addTask, updateTask, deleteTask, toggleSubtask, addSubtask, deleteSubtask } =
     useZeitplan();
   const { theme } = useTheme();
   const [filter, setFilter] = useState<Filter>('semua');
@@ -294,14 +294,29 @@ export default function TasksScreen({
                         size={20}
                         onPress={() => toggleSubtask(t.id, c.id)}
                       />
-                      <StrikeText
-                        struck={c.done}
-                        style={[
-                          styles.subtaskLabel,
-                          { color: c.done ? theme.muted : theme.text },
-                        ]}>
-                        {c.label}
-                      </StrikeText>
+                      {/* Pembungkus flex:1 supaya garis coret (StrikeText)
+                          hanya sepanjang teks, sementara tombol hapus (X)
+                          terdorong ke ujung kanan baris. */}
+                      <View style={{ flex: 1 }}>
+                        <StrikeText
+                          struck={c.done}
+                          style={[
+                            styles.subtaskLabel,
+                            { color: c.done ? theme.muted : theme.text },
+                          ]}>
+                          {c.label}
+                        </StrikeText>
+                      </View>
+                      {/* Hapus sub-tugas (revisi v2.1.2, permintaan arya):
+                          sebelumnya sub-tugas yang sudah dibuat di kartu
+                          tugas tidak bisa dihapus — hanya di pop-up tambah
+                          tugas yang ada tombol hapusnya. */}
+                      <TouchableOpacity
+                        onPress={() => deleteSubtask(t.id, c.id)}
+                        hitSlop={8}
+                        accessibilityLabel={`Hapus sub-tugas ${c.label}`}>
+                        <X size={16} color={theme.danger} />
+                      </TouchableOpacity>
                     </View>
                   ))}
                   <Text style={[styles.subtaskCount, { color: theme.muted }]}>
