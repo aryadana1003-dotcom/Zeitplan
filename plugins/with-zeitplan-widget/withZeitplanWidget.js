@@ -5,9 +5,18 @@
  * Plugin ini menambahkan ke proyek Android:
  *  - res/xml/zeitplan_widget_info.xml   (AppWidgetProviderInfo)
  *  - res/layout/zeitplan_widget.xml     (tampilan widget / RemoteViews)
- *  - res/drawable/zeitplan_widget_bg.xml (latar kartu solid gradasi biru)
+ *  - res/values/keep.xml               (lindungi resource widget dari shrinking)
  *  - ZeitplanWidgetProvider.kt          (AppWidgetProvider, baca widget.json)
  *  - entri <receiver> di AndroidManifest.xml
+ *
+ * Revisi v2.1.4: layout disederhanakan ke LinearLayout + TextView dengan
+ * latar solid #0B2CB1 (tanpa drawable gradasi, tanpa View garis warna).
+ * Widget v2.1.2/v2.1.3 tetap "Tidak dapat memuat widget" walau provider
+ * sudah di-hardening dan setInt sudah dihapus; penyebab yang tersisa
+ * diduga ada di drawable gradasi / View garis warna, dan data widget.json
+ * sendiri tidak pernah tertulis karena widgetData.ts memakai
+ * writeAsStringAsync yang deprecated (sudah diperbaiki ke File.write()).
+ * Di v2.1.4 kedua hal itu diperbaiki sekaligus.
  *
  * Cara pakai (dilakukan pemilik proyek, bukan plugin ini):
  *   tambahkan "./plugins/with-zeitplan-widget/withZeitplanWidget"
@@ -33,20 +42,14 @@ const WIDGET_INFO_XML = `<?xml version="1.0" encoding="utf-8"?>
     android:widgetCategory="home_screen" />
 `;
 
-const WIDGET_BG_XML = `<?xml version="1.0" encoding="utf-8"?>
-<!-- Latar kartu widget: gradasi biru solid (tanpa efek kaca/blur). -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <gradient
-        android:angle="135"
-        android:startColor="#0B2CB1"
-        android:endColor="#03195B"
-        android:type="linear" />
-    <corners android:radius="24dp" />
-    <stroke
-        android:width="1dp"
-        android:color="#3781FC" />
-</shape>
+/**
+ * keep.xml: lindungi resource widget dari resource shrinking (R8).
+ * Resource widget hanya dirujuk dari provider Kotlin + AppWidgetProviderInfo
+ * XML; tanpa ini, shrinker bisa menganggapnya tidak terpakai dan membuangnya.
+ */
+const WIDGET_KEEP_XML = `<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@layout/zeitplan_widget,@xml/zeitplan_widget_info" />
 `;
 
 function widgetRow(n) {
@@ -57,49 +60,43 @@ function widgetRow(n) {
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="vertical">
 
-            <View
-                android:id="@+id/widget_item_${n}_bar"
-                android:layout_width="4dp"
-                android:layout_height="36dp"
-                android:background="#2668E8" />
-
-            <LinearLayout
-                android:layout_width="0dp"
+            <TextView
+                android:id="@+id/widget_item_${n}_title"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/widget_item_${n}_title"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="#FFFFFF"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/widget_item_${n}_time"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textColor="#CBE9FD"
-                    android:textSize="12sp" />
-            </LinearLayout>
+            <TextView
+                android:id="@+id/widget_item_${n}_time"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="#CBE9FD"
+                android:textSize="12sp" />
         </LinearLayout>`;
 }
 
 const WIDGET_LAYOUT_XML = `<?xml version="1.0" encoding="utf-8"?>
-<!-- Layout widget (RemoteViews): kartu gelap + tanggal + 3 upcoming. -->
+<!-- Layout widget (RemoteViews): kartu biru solid + tanggal + 3 upcoming.
+     Revisi v2.1.4: latar SOLID #0B2CB1 (bukan drawable gradasi) dan tanpa
+     View garis warna — hanya LinearLayout + TextView, elemen RemoteViews
+     yang paling dasar dan didukung semua launcher. Widget v2.1.2/v2.1.3
+     tetap "Tidak dapat memuat widget" walau provider sudah di-hardening
+     dan setInt sudah dihapus, jadi elemen yang tersisa dan dicurigai
+     adalah drawable gradasi + View garis warna; keduanya dihapus di sini
+     supaya widget TAMPIL dulu. Warna kategori per item dihilangkan
+     (judul/waktu tetap tampil). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/zeitplan_widget_bg"
+    android:background="#0B2CB1"
     android:orientation="vertical"
     android:padding="16dp">
 
@@ -453,8 +450,8 @@ function withZeitplanWidget(config) {
       );
       writeFile(
         androidRoot,
-        path.join('app', 'src', 'main', 'res', 'drawable', 'zeitplan_widget_bg.xml'),
-        WIDGET_BG_XML,
+        path.join('app', 'src', 'main', 'res', 'values', 'keep.xml'),
+        WIDGET_KEEP_XML,
       );
       writeFile(
         androidRoot,
