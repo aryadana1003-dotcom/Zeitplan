@@ -49,7 +49,7 @@ export default function LoginScreen({
   /**
    * Login Google NATIVE (revisi v2.1.2): pemilih akun sistem, tanpa
    * browser redirect (alur lama ditolak Google dengan Error 400
-   * invalid_request). Di Expo Go modul native tidak ada — pesan jujur
+   * invalid_request). Di lingkungan tanpa modul native, modul native tidak ada — pesan jujur
    * ditampilkan, aplikasi tidak crash.
    */
   const onGooglePress = async () => {
