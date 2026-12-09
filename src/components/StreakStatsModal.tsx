@@ -1,10 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { Alert, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
-import * as MediaLibrary from 'expo-media-library';
-import * as Sharing from 'expo-sharing';
 import { Info, Share2 } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
+import { errorMessage, isNativeModuleMissingError, saveImageToGallery, shareImage } from '../lib/saveImage';
 import { CenteredModal, FONT, PrimaryButton } from './ui';
 import { FLAME_STAGES, FlameIcon, getStreakStage, weekProgress } from './FlameIcon';
 
@@ -37,7 +36,12 @@ export default function StreakStatsModal({
     useZeitplan();
   const { theme, isDark } = useTheme();
   const shotRef = useRef<any>(null);
-  const [busy, setBusy] = useState(false);
+  // State proses DIPISAH per tombol (revisi v2.1.2 — laporan arya):
+  // sebelumnya SATU `busy` dipakai bersama, sehingga saat menyimpan,
+  // yang menampilkan "Memproses…" malah tombol "Bagikan gambar".
+  // Masing-masing tombol kini menampilkan prosesnya sendiri.
+  const [sharingBusy, setSharingBusy] = useState(false);
+  const [savingBusy, setSavingBusy] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
 
   const doneCount = state.tasks.filter((t) => t.done).length;
@@ -49,56 +53,77 @@ export default function StreakStatsModal({
     if (!shotRef.current) return null;
     try {
       return await captureRef(shotRef, { format: 'png', quality: 1 });
-    } catch {
-      Alert.alert(
-        'Bagikan belum bisa di sini',
-        'Penangkapan gambar butuh modul native yang tidak tersedia di Expo Go. Pasang APK Zeitplan hasil build, lalu coba bagikan lagi.',
-      );
+    } catch (err) {
+      // Pesan "belum bisa di Expo Go" HANYA bila modul native memang
+      // tidak ada; error lain menampilkan pesan aslinya supaya terlacak.
+      if (isNativeModuleMissingError(err)) {
+        Alert.alert(
+          'Bagikan belum bisa di sini',
+          'Penangkapan gambar butuh modul native yang tidak tersedia di Expo Go. Pasang APK Zeitplan hasil build, lalu coba bagikan lagi.',
+        );
+      } else {
+        Alert.alert('Gagal menangkap gambar', `${errorMessage(err)} Coba lagi.`);
+      }
       return null;
     }
   };
 
-  const shareImage = async () => {
-    if (busy) return;
-    setBusy(true);
+  const shareImageAction = async () => {
+    if (sharingBusy || savingBusy) return;
+    setSharingBusy(true);
     try {
       const uri = await captureCard();
       if (!uri) return;
-      if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert('Berbagi tidak tersedia', 'Berbagi tidak tersedia di HP ini.');
-        return;
+      const res = await shareImage(uri, 'Bagikan streak Zeitplan');
+      if (!res.ok) {
+        Alert.alert('Gagal membagikan', `${res.error ?? 'Gambar streak tidak bisa dibagikan.'} Coba lagi.`);
       }
-      await Sharing.shareAsync(uri, {
-        dialogTitle: 'Bagikan streak Zeitplan',
-        mimeType: 'image/png',
-      });
-    } catch {
-      Alert.alert('Gagal membagikan', 'Gambar streak tidak bisa dibagikan. Coba lagi.');
     } finally {
-      setBusy(false);
+      setSharingBusy(false);
     }
   };
 
-  const saveImage = async () => {
-    if (busy) return;
-    setBusy(true);
+  const saveImageAction = async () => {
+    if (sharingBusy || savingBusy) return;
+    setSavingBusy(true);
     try {
       const uri = await captureCard();
       if (!uri) return;
-      const perm = await MediaLibrary.requestPermissionsAsync();
-      if (perm.status !== 'granted') {
+      const res = await saveImageToGallery(uri);
+      if (res.ok) {
+        Alert.alert('Tersimpan', 'Gambar statistik streak tersimpan di galeri.');
+        return;
+      }
+      if (res.reason === 'permission') {
         Alert.alert(
           'Izin galeri dibutuhkan',
           'Izinkan Zeitplan mengakses galeri supaya gambar streak bisa disimpan.',
         );
         return;
       }
-      await MediaLibrary.saveToLibraryAsync(uri);
-      Alert.alert('Tersimpan', 'Gambar statistik streak tersimpan di galeri.');
-    } catch {
-      Alert.alert('Gagal menyimpan', 'Gambar streak tidak bisa disimpan. Coba lagi.');
+      // Gagal simpan: tampilkan pesan error aslinya + tawarkan Bagikan
+      // sebagai jalan keluar (lewat lembar berbagi, gambar tetap bisa
+      // disimpan pengguna secara manual).
+      Alert.alert(
+        'Gagal menyimpan',
+        `Gambar streak tidak bisa disimpan.${res.error ? ` (${res.error})` : ''} Coba lagi, atau bagikan saja.`,
+        [
+          { text: 'Tutup', style: 'cancel' },
+          {
+            text: 'Bagikan',
+            onPress: () => {
+              void (async () => {
+                const r = await shareImage(uri, 'Bagikan streak Zeitplan');
+                if (!r.ok) {
+                  Alert.alert('Gagal membagikan', `${r.error ?? 'Gambar tidak bisa dibagikan.'} Coba lagi.`);
+                }
+              })();
+            },
+          },
+        ],
+      );
     } finally {
-      setBusy(false);
+      setSavingBusy(false);
     }
   };
 
@@ -217,18 +242,20 @@ export default function StreakStatsModal({
 
       <View style={{ marginTop: 14 }}>
         <PrimaryButton
-          label={busy ? 'Memproses…' : 'Bagikan gambar'}
+          label={sharingBusy ? 'Memproses…' : 'Bagikan gambar'}
           icon={<Share2 size={18} color="#fff" />}
-          onPress={shareImage}
-          disabled={busy}
+          onPress={shareImageAction}
+          disabled={sharingBusy || savingBusy}
         />
       </View>
       <TouchableOpacity
         style={styles.saveLink}
-        onPress={saveImage}
-        disabled={busy}
+        onPress={saveImageAction}
+        disabled={sharingBusy || savingBusy}
         accessibilityLabel="Simpan gambar streak ke galeri">
-        <Text style={[styles.saveLinkText, { color: theme.accent }]}>Simpan ke galeri</Text>
+        <Text style={[styles.saveLinkText, { color: theme.accent }]}>
+          {savingBusy ? 'Menyimpan…' : 'Simpan ke galeri'}
+        </Text>
       </TouchableOpacity>
     </CenteredModal>
   );
