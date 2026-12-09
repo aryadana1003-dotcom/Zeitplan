@@ -24,11 +24,11 @@
  * dan bekerja untuk SEMUA pengguna setelah consent screen berstatus
  * Production (lihat GOOGLE_SETUP.md).
  *
- * Expo Go: modul native Google Sign-In tidak ada di Expo Go —
+ * Lingkungan tanpa modul native: modul native Google Sign-In tidak ada —
  * `TurboModuleRegistry.getEnforcing('RNGoogleSignin')` melempar saat
  * require. Karena itu paket di-require MALAS di dalam fungsi di bawah,
  * dan bila tidak tersedia, login mengembalikan pesan jujur "hanya bisa
- * di APK hasil build" — aplikasi TIDAK BOLEH crash karenanya.
+ * di aplikasi" — aplikasi TIDAK BOLEH crash karenanya.
  */
 
 import Constants from 'expo-constants';
@@ -99,7 +99,7 @@ let configuredWebClientId = '';
 
 /**
  * Muat modul native Google Sign-In secara malas. null bila tidak
- * tersedia (Expo Go) — pemanggil menampilkan pesan jujur, bukan crash.
+ * tersedia (lingkungan tanpa modul native) — pemanggil menampilkan pesan jujur, bukan crash.
  */
 function loadNativeGoogleSignin(): NativeGoogleSignin | null {
   if (nativeModule !== undefined) return nativeModule;
@@ -111,13 +111,13 @@ function loadNativeGoogleSignin(): NativeGoogleSignin | null {
     const gs = mod?.GoogleSignin ?? null;
     nativeModule = gs && typeof gs.signIn === 'function' ? gs : null;
   } catch {
-    // Modul native tidak ada (Expo Go): getEnforcing melempar saat require.
+    // Modul native tidak ada: getEnforcing melempar saat require.
     nativeModule = null;
   }
   return nativeModule;
 }
 
-/** true bila login Google native tersedia di build ini (APK, bukan Expo Go). */
+/** true bila login Google native tersedia di build ini. */
 export function isGoogleSigninAvailable(): boolean {
   return loadNativeGoogleSignin() !== null;
 }
@@ -129,7 +129,7 @@ export type GoogleSignInResult =
       error: string;
       /** true bila pengguna membatalkan (pemanggil diam saja, tanpa alert) */
       cancelled?: boolean;
-      /** true bila modul native tidak ada (Expo Go) */
+      /** true bila modul native tidak ada */
       nativeUnavailable?: boolean;
     };
 
@@ -144,7 +144,7 @@ export async function signInWithGoogleNative(): Promise<GoogleSignInResult> {
     return {
       ok: false,
       nativeUnavailable: true,
-      error: 'Login Google hanya bisa di APK hasil build, bukan di Expo Go.',
+      error: 'Login Google hanya bisa di aplikasi Zeitplan yang terpasang.',
     };
   }
   const config = getGoogleConfig();
