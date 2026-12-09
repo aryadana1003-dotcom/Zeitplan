@@ -15,9 +15,8 @@ import { getWidgetPreview } from '../lib/widgetData';
  * Pengaturan widget layar beranda Android.
  *
  * Menampilkan pratinjau widget (tampilan yang sama dengan widget asli:
- * kartu gelap solid + tanggal hari ini + 3 upcoming), penjelasan jujur
- * bahwa widget hanya berfungsi di APK hasil build (bukan di Expo Go),
- * dan langkah menambahkannya.
+ * kartu gelap solid + tanggal hari ini + 3 upcoming) dan langkah
+ * menambahkannya.
  *
  * Data widget ditulis OTOMATIS setiap kali agenda/tugas berubah
  * (efek di Shell App.tsx, debounce 800ms) — tombol manual
@@ -61,7 +60,10 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
           ) : (
             preview.items.map((item) => (
               <View key={`${item.title}-${item.time}`} style={styles.widgetRow}>
-                <View style={[styles.widgetBar, { backgroundColor: item.color }]} />
+                {/* Bar selalu biru #2668E8 seperti widget asli (revisi
+                    v2.1.3): widget Android tidak bisa mewarnai bar per
+                    kategori, jadi pratinjau disamakan dengan aslinya. */}
+                <View style={[styles.widgetBar, { backgroundColor: '#2668E8' }]} />
                 <View style={styles.widgetRowText}>
                   <Text style={styles.widgetTitle} numberOfLines={1}>
                     {item.title}
@@ -77,15 +79,9 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
           <View style={styles.noteRow}>
             <Info size={20} color={theme.accent} />
             <Text style={[styles.noteTitle, { color: theme.text }]}>
-              Hanya berfungsi di APK hasil build
+              Data terbarui otomatis
             </Text>
           </View>
-          <Text style={[styles.body, { color: theme.muted }]}>
-            Widget ini tidak bisa jalan di Expo Go, karena widget adalah
-            fitur native Android yang baru terpasang saat aplikasi di-build.
-            Widget hanya muncul di HP Android setelah kamu memasang APK
-            hasil `eas build` (development / preview build).
-          </Text>
           <Text style={[styles.body, { color: theme.muted }]}>
             Data widget ditulis otomatis setiap kali jadwal atau tugasmu
             berubah, dan Android me-refresh tampilan widget paling cepat
@@ -102,7 +98,7 @@ export default function WidgetScreen({ onBack }: { onBack: () => void }) {
             </Text>
           </View>
           {[
-            'Pasang APK Zeitplan hasil build (bukan Expo Go), lalu buka aplikasi sekali.',
+            'Buka aplikasi Zeitplan sekali supaya data widget terisi.',
             'Ubah jadwal atau tugas di aplikasi — data widget terbarui otomatis.',
             'Tekan lama area kosong di layar beranda, lalu pilih Widget.',
             'Cari Zeitplan di daftar widget, lalu seret widget-nya ke layar beranda.',
