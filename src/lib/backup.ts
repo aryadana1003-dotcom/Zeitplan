@@ -168,7 +168,14 @@ export function parseBackupFile(jsonText: string): BackupParseResult {
     return { ok: false, error: 'Isi file cadangan tidak lengkap (jadwal/tugas/catatan tidak ditemukan).' };
   }
   const agenda = s.agenda.filter(isValidAgenda).slice(0, 500);
-  const tasks = s.tasks.filter(isValidTask).slice(0, 500);
+  const tasks = s.tasks.filter(isValidTask).slice(0, 500).map((t) => ({
+    // Revisi v2.1.6 (perbaikan crash): normalisasi field teks supaya
+    // file cadangan yang tidak lengkap tidak mematikan aplikasi saat
+    // pencarian memanggil toLowerCase() pada field undefined.
+    ...t,
+    project: typeof t.project === 'string' ? t.project : 'Umum',
+    checklist: Array.isArray(t.checklist) ? t.checklist : [],
+  }));
   // Foto catatan dibuang: file fotonya ada di HP lama, tidak ikut
   // pindah. Blok gambar di catatan juga dibuang, blok teks dipertahankan.
   let photosStripped = false;
@@ -177,6 +184,9 @@ export function parseBackupFile(jsonText: string): BackupParseResult {
     if (hadPhotos) photosStripped = true;
     return {
       ...n,
+      // Normalisasi field teks (revisi v2.1.6, alasan sama seperti tugas).
+      body: typeof n.body === 'string' ? n.body : '',
+      topic: typeof n.topic === 'string' ? n.topic : 'Umum',
       photos: undefined,
       blocks: (n.blocks ?? [])
         .filter((b) => b.type === 'text')
