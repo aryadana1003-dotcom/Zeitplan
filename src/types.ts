@@ -60,6 +60,66 @@ export function categoryOnColor(category: Category, isDark = false): string {
   return category === 'Pribadi' ? '#03195b' : '#FFFFFF';
 }
 
+/**
+ * Pengaturan pengingat notifikasi per agenda (revisi v2.1.3, permintaan
+ * arya 2026-12-09 item 5). Dipilih saat membuat/mengedit agenda.
+ * Default agenda baru dan agenda lama tanpa field ini: '1h'.
+ */
+export type AgendaReminder =
+  | 'off'
+  | 'at-start'
+  | '5m'
+  | '10m'
+  | '30m'
+  | '1h'
+  | '1d'
+  | '1w';
+
+/** Label pilihan pengingat agenda — persis sesuai permintaan arya. */
+export const AGENDA_REMINDER_OPTIONS: { value: AgendaReminder; label: string }[] = [
+  { value: 'off', label: 'Matikan pengingat' },
+  { value: 'at-start', label: 'Saat agenda dimulai' },
+  { value: '5m', label: '5 menit sebelumnya' },
+  { value: '10m', label: '10 menit sebelumnya' },
+  { value: '30m', label: '30 menit sebelumnya' },
+  { value: '1h', label: '1 jam sebelumnya' },
+  { value: '1d', label: '1 hari sebelumnya' },
+  { value: '1w', label: '1 minggu sebelumnya' },
+];
+
+/** Label untuk satu nilai pengingat (fallback: '1 jam sebelumnya'). */
+export function agendaReminderLabel(reminder: AgendaReminder | undefined): string {
+  const found = AGENDA_REMINDER_OPTIONS.find((o) => o.value === reminder);
+  return found ? found.label : '1 jam sebelumnya';
+}
+
+/**
+ * Offset pengingat dalam menit sebelum agenda dimulai.
+ * null = pengingat dimatikan (tidak ada notifikasi untuk agenda ini).
+ */
+export function agendaReminderMinutes(reminder: AgendaReminder | undefined): number | null {
+  switch (reminder ?? '1h') {
+    case 'off':
+      return null;
+    case 'at-start':
+      return 0;
+    case '5m':
+      return 5;
+    case '10m':
+      return 10;
+    case '30m':
+      return 30;
+    case '1h':
+      return 60;
+    case '1d':
+      return 24 * 60;
+    case '1w':
+      return 7 * 24 * 60;
+    default:
+      return 60;
+  }
+}
+
 export interface AgendaItem {
   id: string;
   title: string;
@@ -69,6 +129,16 @@ export interface AgendaItem {
   start: string; // "HH:MM"
   end: string; // "HH:MM"
   location?: string;
+  /**
+   * Pesan/catatan tambahan agenda (opsional, revisi v2.1.3). Diisi di
+   * form buat agenda di bawah judul; ditampilkan di kartu agenda bila ada.
+   */
+  note?: string;
+  /**
+   * Pengaturan pengingat notifikasi agenda (revisi v2.1.3). Bila kosong
+   * (agenda lama), dianggap '1h' — 1 jam sebelum agenda dimulai.
+   */
+  reminder?: AgendaReminder;
   /**
    * Tanggal spesifik "YYYY-MM-DD" bila agenda dibuat dari kalender
    * (menekan tanggal). Bila kosong, agenda berulang tiap minggu
@@ -196,6 +266,19 @@ export interface ZeitplanState {
   tasks: TaskItem[];
   notes: NoteItem[];
   /**
+   * Jadwal bersama yang DIBUAT pengguna ini untuk dibagikan (revisi
+   * v2.1.3, permintaan arya item 6). Agenda/tugas di dalamnya TERPISAH
+   * dari agenda/tugas utama — mengedit jadwal bersama tidak mengubah
+   * jadwal pribadi, dan sebaliknya. undefined pada data lama (sebelum
+   * v2.1.3) dianggap [] (lihat withSharingDefaults di store.tsx).
+   */
+  sharedSchedules?: SharedSchedule[];
+  /**
+   * Jadwal yang dibagikan orang lain dan diimpor lewat tautan (revisi
+   * v2.1.3). Isinya salinan (snapshot) saat tautan dibuat.
+   */
+  importedSchedules?: ImportedSchedule[];
+  /**
    * Hash pola kunci TUNGGAL untuk semua catatan terkunci (revisi
    * 2026-12-08, rombakan layar Catatan). Satu pola berlaku untuk
    * semua catatan yang dikunci — tidak lagi satu pola per catatan.
@@ -224,6 +307,44 @@ export interface ZeitplanState {
    * dianggap true (perilaku lama).
    */
   showStreakOnHome?: boolean;
+}
+
+/**
+ * Jadwal bersama yang DIBUAT pengguna ini untuk dibagikan (revisi
+ * v2.1.3, permintaan arya item 6). Agenda/tugasnya TERPISAH dari
+ * agenda/tugas utama — mengedit jadwal bersama tidak mengubah jadwal
+ * pribadi, dan sebaliknya.
+ */
+export interface SharedSchedule {
+  id: string;
+  /** Nama jadwal — wajib diisi saat membuat. */
+  name: string;
+  /** Nama pemilik (nama akun yang membuat jadwal ini). */
+  ownerName: string;
+  agenda: AgendaItem[];
+  tasks: TaskItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Jadwal yang DITERIMA dari orang lain lewat tautan berbagi (revisi
+ * v2.1.3). Isinya salinan (snapshot) saat tautan dibuat — perubahan
+ * pemilik setelah tautan dibuat TIDAK otomatis muncul di salinan ini.
+ * Bukan sinkronisasi hidup: tidak ada server, datanya ada di dalam
+ * tautan itu sendiri.
+ */
+export interface ImportedSchedule {
+  id: string;
+  name: string;
+  /** Nama orang yang membagikan jadwal ini. */
+  sharedBy: string;
+  agenda: AgendaItem[];
+  tasks: TaskItem[];
+  /** Tanggal "YYYY-MM-DD" kapan jadwal ini diimpor ke HP ini. */
+  importedAt: string;
+  /** Tautan asal jadwal ini diimpor (untuk referensi). */
+  sourceLink: string;
 }
 
 /**
