@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -8,24 +8,21 @@ import {
   View,
 } from 'react-native';
 import { ShieldCheck, User } from 'lucide-react-native';
-import { completeAuthSession, getGoogleConfig, useGoogleAuth } from '../lib/auth';
+import { getGoogleConfig, signInWithGoogleNative } from '../lib/auth';
 import type { GoogleProfile } from '../lib/auth';
 import { useTheme } from '../lib/store';
 import { BLUE, FONT, OwlAvatar } from '../components/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-// Selesaikan sesi browser auth saat kembali ke aplikasi.
-completeAuthSession();
-
 /**
  * Layar masuk Zeitplan.
  *
  * =====================================================================
- * PRIVASI: Tombol Google membuka halaman login RESMI Google di browser
- * sistem. Kata sandi hanya dimasukkan di halaman Google — tidak pernah
- * lewat kode aplikasi ini, tidak pernah dikirim ke server mana pun, dan
- * tidak bisa dilihat developer. Aplikasi hanya menerima nama, email,
- * dan foto profil dari Google setelah login berhasil.
+ * PRIVASI: Tombol Google memakai pemilih akun Google SISTEM (Google
+ * Sign-In native). Kata sandi tidak pernah dimasukkan di aplikasi ini
+ * dan tidak bisa dilihat developer — kamu memilih akun lewat pemilih
+ * akun Google di HP. Aplikasi hanya menerima nama, email, dan foto
+ * profil dari Google setelah login berhasil.
  * =====================================================================
  */
 export default function LoginScreen({
@@ -49,6 +46,25 @@ export default function LoginScreen({
     );
   };
 
+  /**
+   * Login Google NATIVE (revisi v2.1.2): pemilih akun sistem, tanpa
+   * browser redirect (alur lama ditolak Google dengan Error 400
+   * invalid_request). Di Expo Go modul native tidak ada — pesan jujur
+   * ditampilkan, aplikasi tidak crash.
+   */
+  const onGooglePress = async () => {
+    if (busy) return;
+    setBusy(true);
+    const result = await signInWithGoogleNative();
+    setBusy(false);
+    if (result.ok) {
+      onGoogleLogin(result.profile);
+      return;
+    }
+    if (result.cancelled) return; // Pengguna membatalkan — diam saja.
+    Alert.alert('Login Google', result.error);
+  };
+
   return (
     <View
       style={[
@@ -69,11 +85,15 @@ export default function LoginScreen({
 
       <View style={styles.body}>
         {config.configured ? (
-          <GoogleSignInButton
-            onGoogleLogin={onGoogleLogin}
-            busy={busy}
-            setBusy={setBusy}
-          />
+          <TouchableOpacity
+            style={[styles.googleButton, { backgroundColor: theme.card, borderColor: theme.border }]}
+            onPress={onGooglePress}
+            disabled={busy}>
+            <View style={styles.googleG}>
+              <Text style={styles.googleGText}>G</Text>
+            </View>
+            <Text style={[styles.googleText, { color: theme.text }]}>Lanjutkan dengan Google</Text>
+          </TouchableOpacity>
         ) : (
           <TouchableOpacity
             style={[styles.googleButton, { backgroundColor: theme.card, borderColor: theme.border }]}
@@ -105,64 +125,15 @@ export default function LoginScreen({
         <View style={[styles.privacyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <ShieldCheck size={20} color={theme.accent} />
           <Text style={[styles.privacyText, { color: theme.muted }]}>
-            Privasi login: kata sandimu hanya dimasukkan di halaman resmi
-            Google, tidak pernah lewat aplikasi ini dan tidak bisa dilihat
-            developer. Zeitplan hanya menerima nama, email, dan foto profilmu
-            dari Google. Semua datamu tersimpan di HP ini.
+            Privasi login: kamu memilih akun Google lewat pemilih akun
+            sistem di HP — kata sandi tidak pernah dimasukkan di aplikasi
+            ini dan tidak bisa dilihat developer. Zeitplan hanya menerima
+            nama, email, dan foto profilmu dari Google. Semua datamu
+            tersimpan di HP ini.
           </Text>
         </View>
       </View>
     </View>
-  );
-}
-
-/**
- * Tombol Google yang sesungguhnya. Komponen ini HANYA di-mount bila
- * client ID Google sudah terisi — karena `useGoogleAuth` (dan
- * `Google.useAuthRequest` di dalamnya) melempar error saat render bila
- * `androidClientId` kosong, dan error itu membuat seluruh layar login
- * crash sebelum pengguna sempat menekan apa pun.
- */
-function GoogleSignInButton({
-  onGoogleLogin,
-  busy,
-  setBusy,
-}: {
-  onGoogleLogin: (profile: GoogleProfile) => void;
-  busy: boolean;
-  setBusy: (value: boolean) => void;
-}) {
-  const { theme } = useTheme();
-  const { request, response, promptAsync, handleResponse } = useGoogleAuth();
-
-  useEffect(() => {
-    if (!response) return;
-    (async () => {
-      setBusy(true);
-      const result = await handleResponse();
-      setBusy(false);
-      if (result.ok) {
-        onGoogleLogin(result.profile);
-      } else if (result.error !== 'Login dibatalkan.') {
-        Alert.alert('Login Google', result.error);
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [response]);
-
-  return (
-    <TouchableOpacity
-      style={[styles.googleButton, { backgroundColor: theme.card, borderColor: theme.border }]}
-      onPress={() => {
-        if (!request) return;
-        void promptAsync();
-      }}
-      disabled={busy}>
-      <View style={styles.googleG}>
-        <Text style={styles.googleGText}>G</Text>
-      </View>
-      <Text style={[styles.googleText, { color: theme.text }]}>Lanjutkan dengan Google</Text>
-    </TouchableOpacity>
   );
 }
 
