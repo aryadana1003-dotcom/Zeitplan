@@ -1,23 +1,15 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Alert, Image, Linking, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { Asset } from 'expo-asset';
-import * as ImageManipulator from 'expo-image-manipulator';
+import { captureRef } from 'react-native-view-shot';
 import { Camera, ChevronRight, Download, HandHeart, Scale, Send, Share2, Music2 } from 'lucide-react-native';
 import { useTheme, useZeitplan } from '../lib/store';
 import { getAppVersion, compareVersions } from '../lib/appVersion';
-import { errorMessage, saveImageToGallery, shareImage } from '../lib/saveImage';
+import { errorMessage, isNativeModuleMissingError, saveImageToGallery, shareImage } from '../lib/saveImage';
 import { notifyUpdateAvailable } from '../lib/notifications';
 import { BLUE, Card, CenteredModal, FONT, OwlImage, SubPageHeader } from '../components/ui';
 
 /** Gambar QRIS Traktir admin (assets/qris-traktir.jpg, sudah dikecilkan). */
 const QRIS_IMAGE = require('../../assets/qris-traktir.jpg');
-
-/** Ambil URI file lokal QRIS (diunduh dari aset bila perlu). */
-async function getQrisLocalUri(): Promise<string> {
-  const asset = Asset.fromModule(QRIS_IMAGE);
-  await asset.downloadAsync();
-  return asset.localUri ?? asset.uri;
-}
 
 /**
  * Tentang Zeitplan: nama + versi, periksa pembaruan, notifikasi pembaruan,
@@ -42,25 +34,50 @@ export default function AboutScreen({
   /** Versi ASLI dari build (app.json) — bukan lagi hardcode "1.0.0". */
   const appVersion = getAppVersion();
 
+  // Ref ke kartu QRIS yang ditangkap sebagai gambar (judul + kode QR
+  // + nama merchant). Tombol Simpan/Bagikan di LUAR kartu supaya tidak
+  // ikut tertangkap. `collapsable={false}` wajib di Android.
+  const qrisShotRef = useRef<any>(null);
+
   /**
-   * Simpan QRIS ke galeri sebagai file gambar PNG (permintaan arya
-   * 2026-12-08). Aset aslinya adalah JPG, jadi sebelum disimpan ia
-   * dikonversi dulu ke PNG lewat expo-image-manipulator — TANPA crop,
-   * resize, atau perubahan lain, sehingga isi kode QRIS TIDAK BERUBAH,
-   * hanya format filenya yang berubah JPG → PNG.
-   * Penyimpanan memakai helper bersama (saveImage.ts): bila gagal,
-   * pesan error aslinya ditampilkan + ditawarkan "Bagikan".
+   * Tangkap kartu QRIS sebagai PNG. null bila gagal (pesan sudah
+   * ditampilkan di sini supaya pemanggil tidak perlu mengulang).
+   *
+   * Revisi v2.1.3 — akar masalah QRIS di APK 2.1.2: alur lama memakai
+   * expo-image-manipulator untuk mengubah JPG aset menjadi PNG, tapi
+   * manipulator native tidak bisa memuat aset ter-bundle
+   * ("Could not load the image: assets_qristraktir") dan URI asetnya
+   * bukan file:// sehingga berbagi juga ditolak ("Only local file
+   * URLs are supported"). Sekarang QRIS ditangkap dari tampilan yang
+   * sudah dirender di layar (view-shot, pola yang sama dengan gambar
+   * streak dan tabel mingguan) sehingga tidak ada lagi ketergantungan
+   * pada URI aset.
    */
+  const captureQris = async (): Promise<string | null> => {
+    if (!qrisShotRef.current) return null;
+    try {
+      return await captureRef(qrisShotRef, { format: 'png', quality: 1 });
+    } catch (err) {
+      if (isNativeModuleMissingError(err)) {
+        Alert.alert(
+          'QRIS belum bisa disimpan di sini',
+          'Penangkapan gambar tidak tersedia di perangkat ini. Coba lagi nanti.',
+        );
+      } else {
+        Alert.alert('Gagal menangkap QRIS', `${errorMessage(err)} Coba lagi.`);
+      }
+      return null;
+    }
+  };
+
+  /** Simpan QRIS ke galeri sebagai file gambar PNG. */
   const saveQris = async () => {
     if (saveBusy || shareBusy) return;
     setSaveBusy(true);
     try {
-      const uri = await getQrisLocalUri();
-      const png = await ImageManipulator.manipulateAsync(uri, [], {
-        compress: 1,
-        format: ImageManipulator.SaveFormat.PNG,
-      });
-      const res = await saveImageToGallery(png.uri);
+      const uri = await captureQris();
+      if (!uri) return;
+      const res = await saveImageToGallery(uri);
       if (res.ok) {
         Alert.alert('QRIS tersimpan', 'Gambar QRIS tersimpan di galeri sebagai file PNG.');
         return;
@@ -101,7 +118,8 @@ export default function AboutScreen({
     if (saveBusy || shareBusy) return;
     setShareBusy(true);
     try {
-      const uri = await getQrisLocalUri();
+      const uri = await captureQris();
+      if (!uri) return;
       const res = await shareImage(uri, 'Bagikan QRIS Zeitplan');
       if (!res.ok) {
         Alert.alert('Gagal membagikan', `${res.error ?? 'QRIS tidak bisa dibagikan.'} Coba lagi.`);
@@ -124,13 +142,33 @@ export default function AboutScreen({
     if (checkingUpdate) return;
     setCheckingUpdate(true);
     try {
-      const res = await fetch(
-        'https://raw.githubusercontent.com/aryadana1003-dotcom/Zeitplan/main/app.json',
-      );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const remote = (await res.json()) as { version?: unknown };
-      const latest = typeof remote.version === 'string' ? remote.version : '';
-      if (!latest) throw new Error('Versi tidak ditemukan.');
+      // Batas waktu 10 detik + satu kali percobaan ulang: di HP arya
+      // pemeriksaan pernah gagal sekali ("Tidak bisa memeriksa
+      // pembaruan") walau internet menyala — kemungkinan fetch
+      // menggantung atau GitHub sempat tidak merespons.
+      const fetchVersion = async (): Promise<string> => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 10000);
+        try {
+          const res = await fetch(
+            'https://raw.githubusercontent.com/aryadana1003-dotcom/Zeitplan/main/app.json',
+            { signal: ctrl.signal },
+          );
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const remote = (await res.json()) as { version?: unknown };
+          const latest = typeof remote.version === 'string' ? remote.version : '';
+          if (!latest) throw new Error('Versi tidak ditemukan.');
+          return latest;
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+      let latest: string;
+      try {
+        latest = await fetchVersion();
+      } catch {
+        latest = await fetchVersion();
+      }
       const current = appVersion;
       if (compareVersions(current, latest) < 0) {
         Alert.alert(
@@ -142,8 +180,8 @@ export default function AboutScreen({
         }
       } else {
         Alert.alert(
-          'Sudah terbaru',
-          `Kamu memakai Zeitplan v${current || '—'} — versi terbaru.`,
+          'Sudah versi terbaru',
+          `Zeitplan sudah versi terbaru (${current || '—'}).`,
         );
       }
     } catch {
@@ -205,10 +243,7 @@ export default function AboutScreen({
 
         <Card style={styles.card}>
           <Text style={[styles.sectionLabel, { color: theme.text }]}>Pengembang</Text>
-          <Text style={[styles.body, { color: theme.muted }]}>
-            Aryadana Agung Karama — mahasiswa Sistem Informasi, Universitas
-            Tadulako, Palu.
-          </Text>
+          <Text style={[styles.body, { color: theme.muted }]}>ARYAXRYA</Text>
           <TouchableOpacity
             style={styles.socialRow}
             onPress={() => openLink('https://t.me/aryaxdevz', 'Telegram')}>
@@ -245,12 +280,17 @@ export default function AboutScreen({
 
         {/* Pop-up Traktir: QRIS + merchant + simpan/bagikan */}
         <CenteredModal visible={traktirOpen} onClose={() => setTraktirOpen(false)}>
-          <Text style={[styles.qrisTitle, { color: theme.text }]}>Dukung Zeitplan</Text>
-          <Image source={QRIS_IMAGE} style={styles.qrisImage} resizeMode="contain" />
-          <Text style={[styles.qrisMerchant, { color: theme.text }]}>ARYADANA</Text>
-          <Text style={[styles.qrisHint, { color: theme.muted }]}>
-            Pindai dengan e-wallet atau m-banking, nominal bebas.
-          </Text>
+          {/* Kartu yang ditangkap sebagai gambar (latar putih supaya
+              kode QR tetap terbaca): judul + gambar QRIS + merchant +
+              petunjuk. Tombol di luar kartu supaya tidak ikut tertangkap. */}
+          <View ref={qrisShotRef} collapsable={false} style={styles.qrisShot}>
+            <Text style={[styles.qrisTitle, { color: theme.text }]}>Dukung Zeitplan</Text>
+            <Image source={QRIS_IMAGE} style={styles.qrisImage} resizeMode="contain" />
+            <Text style={[styles.qrisMerchant, { color: theme.text }]}>ARYADANA</Text>
+            <Text style={[styles.qrisHint, { color: theme.muted }]}>
+              Pindai dengan e-wallet atau m-banking, nominal bebas.
+            </Text>
+          </View>
           <View style={styles.qrisActions}>
             <TouchableOpacity
               style={[styles.qrisButton, { backgroundColor: BLUE }]}
@@ -318,6 +358,7 @@ const styles = StyleSheet.create({
   },
   traktirText: { color: '#fff', fontSize: 15, fontFamily: FONT.bold },
   traktirNote: { fontFamily: FONT.regular, fontSize: 12, marginTop: 8, textAlign: 'center' },
+  qrisShot: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12 },
   qrisTitle: { fontSize: 18, fontFamily: FONT.bold, marginBottom: 12, textAlign: 'center' },
   qrisImage: { alignSelf: 'center', borderRadius: 16, height: 260, width: 260 },
   qrisMerchant: { fontSize: 16, fontFamily: FONT.bold, marginTop: 12, textAlign: 'center' },
