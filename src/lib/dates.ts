@@ -39,25 +39,35 @@ export function todayKey(): string {
 }
 
 export function addDaysKey(key: string, days: number): string {
-  const [y, m, day] = key.split('-').map(Number);
-  const d = new Date(y, m - 1, day + days);
+  // Pakai parseKey supaya timestamp ISO juga ditangani (revisi v2.1.6).
+  const d = parseKey(key);
+  d.setDate(d.getDate() + days);
   return toKey(d);
 }
 
 export function parseKey(key: string): Date {
-  const [y, m, day] = key.split('-').map(Number);
+  // Revisi v2.1.6 (perbaikan crash): terima juga timestamp ISO
+  // ("2026-12-09T10:00:00.000Z") dengan mengambil bagian tanggalnya
+  // saja. Tanpa ini, "09T10:00:00.000Z" jadi NaN, Date-nya Invalid,
+  // dan formatDateShort crash di MONTHS_ID[NaN].slice() — itulah yang
+  // mematikan aplikasi saat membuka layar Catatan setelah memulihkan
+  // file cadangan berisi updatedAt berformat ISO.
+  const datePart = key.split('T')[0];
+  const [y, m, day] = datePart.split('-').map(Number);
   return new Date(y, m - 1, day);
 }
 
-/** "Senin, 8 Desember 2026" */
+/** "Senin, 8 Desember 2026" — aman: tanggal tidak valid mengembalikan key aslinya. */
 export function formatDateLong(key: string): string {
   const d = parseKey(key);
+  if (Number.isNaN(d.getMonth())) return key;
   return `${DAYS_ID[d.getDay()]}, ${d.getDate()} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** "8 Des" */
+/** "8 Des" — aman: tanggal tidak valid mengembalikan string kosong. */
 export function formatDateShort(key: string): string {
   const d = parseKey(key);
+  if (Number.isNaN(d.getMonth())) return '';
   return `${d.getDate()} ${MONTHS_ID[d.getMonth()].slice(0, 3)}`;
 }
 
