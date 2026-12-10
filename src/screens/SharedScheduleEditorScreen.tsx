@@ -137,6 +137,8 @@ export default function SharedScheduleEditorScreen({
   const [deleteAgendaTarget, setDeleteAgendaTarget] = useState<AgendaItem | null>(null);
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
+  // Revisi v2.1.7: lokasi agenda (opsional) di jadwal bersama.
+  const [location, setLocation] = useState('');
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('10:00');
   const [category, setCategory] = useState<Category>('Kerja');
@@ -162,6 +164,9 @@ export default function SharedScheduleEditorScreen({
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTaskTitle, setEditTaskTitle] = useState('');
   const [editTaskDeadline, setEditTaskDeadline] = useState('');
+  // Revisi v2.1.7: form ubah tugas di jadwal bersama juga bisa ubah jam
+  // deadline (seperti layar Tugas) — sebelumnya hanya tanggal.
+  const [editTaskTime, setEditTaskTime] = useState('19:00');
   const [subtaskDrafts, setSubtaskDrafts] = useState<Record<string, string>>({});
 
   // --- Tabel & bagikan ---
@@ -258,6 +263,7 @@ export default function SharedScheduleEditorScreen({
 
   const openAgendaForDay = (day: number) => {
     setTitle('');
+    setLocation('');
     setNote('');
     setReminder('1h');
     setStart('09:00');
@@ -271,6 +277,7 @@ export default function SharedScheduleEditorScreen({
     const d = parseKey(dateKey);
     const day = (d.getDay() + 6) % 7; // Senin=0
     setTitle('');
+    setLocation('');
     setNote('');
     setReminder('1h');
     setStart('09:00');
@@ -282,6 +289,7 @@ export default function SharedScheduleEditorScreen({
 
   const openEditAgenda = (a: AgendaItem) => {
     setTitle(a.title);
+    setLocation(a.location ?? '');
     setNote(a.note ?? '');
     setReminder(a.reminder ?? '1h');
     setStart(a.start);
@@ -307,6 +315,7 @@ export default function SharedScheduleEditorScreen({
       start,
       end,
       date,
+      location: location.trim() ? location.trim() : undefined,
       note: note.trim() ? note.trim() : undefined,
       reminder,
     };
@@ -318,6 +327,7 @@ export default function SharedScheduleEditorScreen({
     setAgendaModal(null);
     setDayDetail(null);
     setTitle('');
+    setLocation('');
     setNote('');
   };
 
@@ -362,6 +372,7 @@ export default function SharedScheduleEditorScreen({
     const cleanTitle = editTaskTitle.trim();
     if (cleanTitle) patch.title = cleanTitle;
     if (editTaskDeadline) patch.deadline = editTaskDeadline;
+    if (editTaskTime) patch.time = editTaskTime;
     updateSharedTask(schedule.id, id, patch);
     setEditingTaskId(null);
   };
@@ -624,6 +635,7 @@ export default function SharedScheduleEditorScreen({
                         value={editTaskTitle}
                         onChangeText={setEditTaskTitle}
                       />
+                      <TimeField label="Jam deadline" value={editTaskTime} onChange={setEditTaskTime} />
                       <DateField label="Deadline" value={editTaskDeadline} onChange={setEditTaskDeadline} />
                       <PrimaryButton label="Simpan perubahan" onPress={() => saveTaskEdit(t.id)} />
                     </>
@@ -654,6 +666,7 @@ export default function SharedScheduleEditorScreen({
                       setEditingTaskId(t.id);
                       setEditTaskTitle(t.title);
                       setEditTaskDeadline(t.deadline);
+                      setEditTaskTime(t.time || '19:00');
                     }}
                     style={styles.editButton}
                     accessibilityLabel="Ubah tugas">
@@ -865,6 +878,13 @@ export default function SharedScheduleEditorScreen({
           placeholderTextColor={theme.muted}
           value={title}
           onChangeText={setTitle}
+        />
+        <TextInput
+          style={[styles.input, inputStyle]}
+          placeholder="Lokasi (opsional), contoh: Lab Komputer 2"
+          placeholderTextColor={theme.muted}
+          value={location}
+          onChangeText={setLocation}
         />
         <TextInput
           style={[styles.input, inputStyle, styles.noteInput]}
