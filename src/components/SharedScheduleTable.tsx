@@ -18,6 +18,7 @@ import { captureRef } from 'react-native-view-shot';
 import { Download } from 'lucide-react-native';
 import { formatDateShort, dayNameShort, timeToMinutes, todayKey } from '../lib/dates';
 import { errorMessage, isNativeModuleMissingError, saveImageToGallery, shareImage } from '../lib/saveImage';
+import { exportScheduleToExcel, type ExcelScheduleRow } from '../lib/excelExport';
 import type { AgendaItem, Category, Priority, TaskItem } from '../types';
 import { BLUE, BLUE_LIGHT, FONT, PrimaryButton, PriorityBadge } from './ui';
 
@@ -33,6 +34,13 @@ const LIGHT_TABLE = {
 /** Pilihan lebar (resolusi) unduhan PNG tabel, diatur manual. */
 const PNG_WIDTHS = [720, 1080, 1440] as const;
 
+/**
+ * Lebar penuh tabel (piksel) — dipakai View penangkap PNG dan hitung
+ * tinggi tangkapan. Revisi v2.1.7: melebar dari 640 ke 800 karena
+ * tambah 2 kolom (Lokasi + Pesan).
+ */
+const TABLE_WIDTH = 800;
+
 interface TableRow {
   id: string;
   dateLabel: string;
@@ -45,6 +53,10 @@ interface TableRow {
   priority: Priority | null;
   status: string;
   done: boolean;
+  /** Lokasi agenda; kosong untuk tugas. */
+  location: string;
+  /** Pesan agenda; kosong untuk tugas. */
+  message: string;
 }
 
 function buildRows(agenda: AgendaItem[], tasks: TaskItem[]): TableRow[] {
@@ -61,6 +73,8 @@ function buildRows(agenda: AgendaItem[], tasks: TaskItem[]): TableRow[] {
       priority: null,
       status: 'Terjadwal',
       done: false,
+      location: a.location ?? '',
+      message: a.note ?? '',
     });
   }
   for (const t of tasks) {
@@ -75,6 +89,9 @@ function buildRows(agenda: AgendaItem[], tasks: TaskItem[]): TableRow[] {
       priority: t.priority,
       status: t.done ? 'Selesai' : t.deadline < todayKey() ? 'Terlewat' : 'Belum',
       done: t.done,
+      // Tugas tidak punya lokasi/pesan — tampil "—" di tabel & Excel.
+      location: '',
+      message: '',
     });
   }
   rows.sort((x, y) =>
@@ -119,8 +136,36 @@ export default function SharedScheduleTable({
   const tableHeightRef = useRef(0);
   const [pngWidth, setPngWidth] = useState<number>(1080);
   const [pngBusy, setPngBusy] = useState(false);
+  const [excelBusy, setExcelBusy] = useState(false);
 
   const rows = useMemo(() => buildRows(agenda, tasks), [agenda, tasks]);
+
+  /**
+   * Unduh tabel sebagai file Excel (.xlsx) lewat lembar berbagi sistem.
+   * Isi Excel = baris tabel yang sama (tanggal, waktu, judul, lokasi,
+   * pesan, prioritas, status), jadi pengguna bisa membukanya di Excel /
+   * Google Sheets. Revisi v2.1.7.
+   */
+  const downloadTableExcel = async () => {
+    setExcelBusy(true);
+    try {
+      const excelRows: ExcelScheduleRow[] = rows.map((r) => ({
+        date: r.dateLabel,
+        time: r.time,
+        title: r.title,
+        location: r.location,
+        message: r.message,
+        priority: r.priority ?? '—',
+        status: r.status,
+      }));
+      const result = await exportScheduleToExcel(excelRows, title);
+      if (!result.ok) {
+        Alert.alert('Gagal mengunduh Excel', `${result.error ?? 'Tabel tidak bisa dibuat.'} Coba lagi.`);
+      }
+    } finally {
+      setExcelBusy(false);
+    }
+  };
 
   /**
    * Unduh SELURUH tabel sebagai PNG ke galeri. Yang ditangkap adalah
@@ -140,7 +185,7 @@ export default function SharedScheduleTable({
         format: 'png',
         quality: 1,
         width: pngWidth,
-        height: Math.round((pngWidth * tableHeightRef.current) / 640),
+        height: Math.round((pngWidth * tableHeightRef.current) / TABLE_WIDTH),
       });
       const result = await saveImageToGallery(uri);
       if (result.ok) {
@@ -217,24 +262,26 @@ export default function SharedScheduleTable({
         <Text style={[styles.subtitle, { color: LIGHT_TABLE.muted }]}>{subtitle}</Text>
       ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        {/* View yang ditangkap untuk PNG: lebar penuh 640 (semua kolom),
-            collapsable={false} wajib di Android. */}
+        {/* View yang ditangkap untuk PNG: lebar penuh TABLE_WIDTH (semua
+            kolom), collapsable={false} wajib di Android. */}
         <View
           ref={tableShotRef}
           collapsable={false}
           onLayout={(e) => {
             tableHeightRef.current = e.nativeEvent.layout.height;
           }}
-          style={{ width: 640, backgroundColor: LIGHT_TABLE.card }}>
+          style={{ width: TABLE_WIDTH, backgroundColor: LIGHT_TABLE.card }}>
           <LinearGradient
             colors={[BLUE, BLUE_LIGHT]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.tableHead}>
-            <Text style={[styles.th, { width: 118 }]}>Tanggal</Text>
-            <Text style={[styles.th, { width: 90 }]}>Waktu</Text>
-            <Text style={[styles.th, { width: 212, flex: 0 }]}>Agenda / Tugas</Text>
-            <Text style={[styles.th, { width: 96 }]}>Prioritas</Text>
+            <Text style={[styles.th, { width: 100 }]}>Tanggal</Text>
+            <Text style={[styles.th, { width: 80 }]}>Waktu</Text>
+            <Text style={[styles.th, { width: 160, flex: 0 }]}>Agenda / Tugas</Text>
+            <Text style={[styles.th, { width: 120 }]}>Lokasi</Text>
+            <Text style={[styles.th, { width: 140 }]}>Pesan</Text>
+            <Text style={[styles.th, { width: 84 }]}>Prioritas</Text>
             <Text style={[styles.th, { width: 84 }]}>Status</Text>
           </LinearGradient>
           {rows.length === 0 ? (
@@ -256,21 +303,27 @@ export default function SharedScheduleTable({
                       borderTopColor: LIGHT_TABLE.border,
                     },
                   ]}>
-                  <Text style={[styles.td, { width: 118, color: LIGHT_TABLE.text }]}>
+                  <Text style={[styles.td, { width: 100, color: LIGHT_TABLE.text }]}>
                     {item.dateLabel}
                   </Text>
-                  <Text style={[styles.td, { width: 90, color: LIGHT_TABLE.text }]}>
+                  <Text style={[styles.td, { width: 80, color: LIGHT_TABLE.text }]}>
                     {item.time}
                   </Text>
                   <Text
                     style={[
                       styles.td,
                       styles.tdBold,
-                      { width: 212, color: item.done ? LIGHT_TABLE.muted : LIGHT_TABLE.text },
+                      { width: 160, color: item.done ? LIGHT_TABLE.muted : LIGHT_TABLE.text },
                     ]}>
                     {item.title}
                   </Text>
-                  <View style={{ width: 96, justifyContent: 'center' }}>
+                  <Text style={[styles.td, { width: 120, color: LIGHT_TABLE.text }]}>
+                    {item.location || '—'}
+                  </Text>
+                  <Text style={[styles.td, { width: 140, color: LIGHT_TABLE.text }]}>
+                    {item.message || '—'}
+                  </Text>
+                  <View style={{ width: 84, justifyContent: 'center' }}>
                     {item.priority ? (
                       <PriorityBadge priority={item.priority} />
                     ) : (
@@ -323,6 +376,20 @@ export default function SharedScheduleTable({
       </View>
       <Text style={[styles.pngHint, { color: LIGHT_TABLE.muted }]}>
         PNG memuat seluruh tabel (semua kolom & baris) dan tersimpan di galeri.
+      </Text>
+
+      {/* Unduh tabel sebagai Excel — lewat lembar berbagi sistem */}
+      <View style={{ marginTop: 12 }}>
+        <PrimaryButton
+          label={excelBusy ? 'Membuat Excel…' : 'Unduh Excel'}
+          icon={<Download size={18} color="#fff" />}
+          onPress={downloadTableExcel}
+          disabled={excelBusy}
+        />
+      </View>
+      <Text style={[styles.pngHint, { color: LIGHT_TABLE.muted }]}>
+        Excel berisi tabel yang sama (tanggal, waktu, judul, lokasi, pesan,
+        prioritas, status) dan bisa dibuka di Excel / Google Sheets.
       </Text>
     </View>
   );
