@@ -25,6 +25,7 @@ import {
 } from 'lucide-react-native';
 import { CATEGORIES, useTheme, useZeitplan } from '../lib/store';
 import { errorMessage, isNativeModuleMissingError, saveImageToGallery, shareImage } from '../lib/saveImage';
+import { exportScheduleToExcel, type ExcelScheduleRow } from '../lib/excelExport';
 import { agendasOnDate, agendasOnWeekdayThisWeek } from '../lib/agenda';
 import {
   addDaysKey,
@@ -101,6 +102,13 @@ const LIGHT_TABLE = {
 /** Pilihan lebar (resolusi) unduhan PNG tabel, diatur manual. */
 const PNG_WIDTHS = [720, 1080, 1440] as const;
 
+/**
+ * Lebar penuh tabel mingguan (piksel) — dipakai View penangkap PNG dan
+ * hitung tinggi tangkapan. Revisi v2.1.7: melebar dari 640 ke 800 karena
+ * tambah 2 kolom (Lokasi + Pesan).
+ */
+const TABLE_WIDTH = 800;
+
 export default function ScheduleScreen({
   onOpenSharing,
 }: {
@@ -133,6 +141,7 @@ export default function ScheduleScreen({
   const tableHeightRef = useRef(0);
   const [pngWidth, setPngWidth] = useState<number>(1080);
   const [pngBusy, setPngBusy] = useState(false);
+  const [excelBusy, setExcelBusy] = useState(false);
   const [title, setTitle] = useState('');
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('10:00');
@@ -143,6 +152,8 @@ export default function ScheduleScreen({
    * '1h' (1 jam sebelumnya) — sama dengan perilaku lama.
    */
   const [note, setNote] = useState('');
+  // Lokasi agenda (opsional) — revisi v2.1.7.
+  const [location, setLocation] = useState('');
   const [reminder, setReminder] = useState<AgendaReminder>('1h');
   /**
    * "Terapkan ke semua [nama hari] yang sama" (revisi v2.1.2, permintaan
@@ -224,6 +235,7 @@ export default function ScheduleScreen({
 
   const openAgendaForDay = (day: number) => {
     setTitle('');
+    setLocation('');
     setNote('');
     setReminder('1h');
     setStart('09:00');
@@ -237,6 +249,7 @@ export default function ScheduleScreen({
     const d = parseKey(dateKey);
     const day = (d.getDay() + 6) % 7; // Senin=0
     setTitle('');
+    setLocation('');
     setNote('');
     setReminder('1h');
     setStart('09:00');
@@ -249,6 +262,7 @@ export default function ScheduleScreen({
   /** Buka pop-up dalam mode EDIT dengan field terisi data lama. */
   const openEditAgenda = (a: AgendaItem) => {
     setTitle(a.title);
+    setLocation(a.location ?? '');
     setNote(a.note ?? '');
     setReminder(a.reminder ?? '1h');
     setStart(a.start);
@@ -289,6 +303,7 @@ export default function ScheduleScreen({
         start,
         end,
         date,
+        location: location.trim() ? location.trim() : undefined,
         note: note.trim() ? note.trim() : undefined,
         reminder,
       });
@@ -300,6 +315,7 @@ export default function ScheduleScreen({
         start,
         end,
         date,
+        location: location.trim() ? location.trim() : undefined,
         note: note.trim() ? note.trim() : undefined,
         reminder,
       });
@@ -307,6 +323,7 @@ export default function ScheduleScreen({
     setAgendaModal(null);
     setDayDetail(null);
     setTitle('');
+    setLocation('');
     setNote('');
   };
 
@@ -345,7 +362,7 @@ export default function ScheduleScreen({
         format: 'png',
         quality: 1,
         width: pngWidth,
-        height: Math.round((pngWidth * tableHeightRef.current) / 640),
+        height: Math.round((pngWidth * tableHeightRef.current) / TABLE_WIDTH),
       });
       const result = await saveImageToGallery(uri);
       if (result.ok) {
@@ -415,6 +432,37 @@ export default function ScheduleScreen({
     }
   };
 
+  /**
+   * Unduh tabel mingguan sebagai file Excel (.xlsx) lewat lembar berbagi
+   * sistem. Isi Excel = seluruh baris tabel minggu ini (semua hari).
+   * Revisi v2.1.7.
+   */
+  const downloadTableExcel = async () => {
+    setExcelBusy(true);
+    try {
+      const excelRows: ExcelScheduleRow[] = [];
+      for (const row of weekRows) {
+        for (const item of row.items) {
+          excelRows.push({
+            date: `${dayNameShort(row.day)} ${formatDateShort(row.dateKey)}`,
+            time: item.time,
+            title: item.title,
+            location: item.location,
+            message: item.message,
+            priority: item.priority ?? '—',
+            status: item.status,
+          });
+        }
+      }
+      const result = await exportScheduleToExcel(excelRows, 'Tabel Mingguan');
+      if (!result.ok) {
+        Alert.alert('Gagal mengunduh Excel', `${result.error ?? 'Tabel tidak bisa dibuat.'} Coba lagi.`);
+      }
+    } finally {
+      setExcelBusy(false);
+    }
+  };
+
   // Minggu ini (Senin-Minggu) untuk tabel mingguan.
   const weekDays = useMemo(() => {
     const monday = addDaysKey(todayKey(), -todayWeekday());
@@ -436,6 +484,8 @@ export default function ScheduleScreen({
           priority: null as string | null,
           status: 'Terjadwal',
           done: false,
+          location: a.location ?? '',
+          message: a.note ?? '',
         }));
       const taskRows = state.tasks
         .filter((t) => t.deadline === dateKey)
@@ -448,6 +498,9 @@ export default function ScheduleScreen({
           priority: t.priority,
           status: t.done ? 'Selesai' : dateKey < todayKey() ? 'Terlewat' : 'Belum',
           done: t.done,
+          // Tugas tidak punya lokasi/pesan — tampil "—" di tabel & Excel.
+          location: '',
+          message: '',
         }));
       const items = [...agendaRows, ...taskRows].sort((a, b) => a.timeSort - b.timeSort);
       return { dateKey, day, items };
@@ -796,6 +849,14 @@ export default function ScheduleScreen({
           value={title}
           onChangeText={setTitle}
         />
+        {/* Lokasi agenda (opsional) — revisi v2.1.7, di antara judul dan pesan. */}
+        <TextInput
+          style={[styles.input, inputStyle]}
+          placeholder="Lokasi (opsional), contoh: Lab Komputer 2"
+          placeholderTextColor={theme.muted}
+          value={location}
+          onChangeText={setLocation}
+        />
         {/* Pesan agenda (opsional) — revisi v2.1.3, permintaan arya item 5. */}
         <TextInput
           style={[styles.input, inputStyle, styles.noteInput]}
@@ -888,25 +949,27 @@ export default function ScheduleScreen({
           {formatDateShort(weekDays[0])} – {formatDateLong(weekDays[6])} · Agenda & tugas minggu ini
         </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {/* View yang ditangkap untuk PNG: lebar penuh 640 (semua kolom),
-              collapsable={false} wajib di Android. */}
+          {/* View yang ditangkap untuk PNG: lebar penuh TABLE_WIDTH (semua
+              kolom), collapsable={false} wajib di Android. */}
           <View
             ref={tableShotRef}
             collapsable={false}
             onLayout={(e) => {
               tableHeightRef.current = e.nativeEvent.layout.height;
             }}
-            style={{ width: 640, backgroundColor: LIGHT_TABLE.card }}>
+            style={{ width: TABLE_WIDTH, backgroundColor: LIGHT_TABLE.card }}>
             <LinearGradient
               colors={[BLUE, BLUE_LIGHT]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.tableHead}>
-              <Text style={[styles.th, { width: 74 }]}>Hari</Text>
+              <Text style={[styles.th, { width: 64 }]}>Hari</Text>
               <Text style={[styles.th, { width: 64 }]}>Tanggal</Text>
-              <Text style={[styles.th, { width: 92 }]}>Waktu</Text>
-              <Text style={[styles.th, { width: 200, flex: 0 }]}>Agenda / Tugas</Text>
-              <Text style={[styles.th, { width: 96 }]}>Prioritas</Text>
+              <Text style={[styles.th, { width: 80 }]}>Waktu</Text>
+              <Text style={[styles.th, { width: 150, flex: 0 }]}>Agenda / Tugas</Text>
+              <Text style={[styles.th, { width: 110 }]}>Lokasi</Text>
+              <Text style={[styles.th, { width: 130 }]}>Pesan</Text>
+              <Text style={[styles.th, { width: 84 }]}>Prioritas</Text>
               <Text style={[styles.th, { width: 84 }]}>Status</Text>
             </LinearGradient>
             {weekRows.map((row, idx) => (
@@ -916,17 +979,19 @@ export default function ScheduleScreen({
                     styles.tableDayRow,
                     { backgroundColor: idx % 2 === 0 ? LIGHT_TABLE.rowAlt : 'transparent' },
                   ]}>
-                  <Text style={[styles.td, styles.tdBold, { width: 74, color: LIGHT_TABLE.text }]}>
+                  <Text style={[styles.td, styles.tdBold, { width: 64, color: LIGHT_TABLE.text }]}>
                     {dayNameShort(row.day)}
                   </Text>
                   <Text style={[styles.td, { width: 64, color: LIGHT_TABLE.text }]}>
                     {formatDateShort(row.dateKey)}
                   </Text>
-                  <Text style={[styles.td, { width: 92, color: LIGHT_TABLE.muted }]}>—</Text>
-                  <Text style={[styles.td, { width: 200, color: LIGHT_TABLE.muted }]}>
+                  <Text style={[styles.td, { width: 80, color: LIGHT_TABLE.muted }]}>—</Text>
+                  <Text style={[styles.td, { width: 150, color: LIGHT_TABLE.muted }]}>
                     {row.items.length === 0 ? 'Tidak ada agenda/tugas' : `${row.items.length} item`}
                   </Text>
-                  <Text style={[styles.td, { width: 96 }]}> </Text>
+                  <Text style={[styles.td, { width: 110 }]}> </Text>
+                  <Text style={[styles.td, { width: 130 }]}> </Text>
+                  <Text style={[styles.td, { width: 84 }]}> </Text>
                   <Text style={[styles.td, { width: 84 }]}> </Text>
                 </View>
                 {row.items.map((item) => (
@@ -936,13 +1001,19 @@ export default function ScheduleScreen({
                       styles.tableRow,
                       { backgroundColor: idx % 2 === 0 ? LIGHT_TABLE.rowAlt : 'transparent', borderTopColor: LIGHT_TABLE.border },
                     ]}>
-                    <Text style={[styles.td, { width: 74, color: LIGHT_TABLE.muted }]}>{dayNameShort(row.day)}</Text>
+                    <Text style={[styles.td, { width: 64, color: LIGHT_TABLE.muted }]}>{dayNameShort(row.day)}</Text>
                     <Text style={[styles.td, { width: 64, color: LIGHT_TABLE.muted }]}>{formatDateShort(row.dateKey)}</Text>
-                    <Text style={[styles.td, { width: 92, color: LIGHT_TABLE.text }]}>{item.time}</Text>
-                    <Text style={[styles.td, styles.tdBold, { width: 200, color: item.done ? LIGHT_TABLE.muted : LIGHT_TABLE.text }]}>
+                    <Text style={[styles.td, { width: 80, color: LIGHT_TABLE.text }]}>{item.time}</Text>
+                    <Text style={[styles.td, styles.tdBold, { width: 150, color: item.done ? LIGHT_TABLE.muted : LIGHT_TABLE.text }]}>
                       {item.title}
                     </Text>
-                    <View style={{ width: 96, justifyContent: 'center' }}>
+                    <Text style={[styles.td, { width: 110, color: LIGHT_TABLE.text }]}>
+                      {item.location || '—'}
+                    </Text>
+                    <Text style={[styles.td, { width: 130, color: LIGHT_TABLE.text }]}>
+                      {item.message || '—'}
+                    </Text>
+                    <View style={{ width: 84, justifyContent: 'center' }}>
                       {item.priority ? (
                         <PriorityBadge priority={item.priority as 'tinggi' | 'sedang' | 'rendah'} />
                       ) : (
@@ -1023,6 +1094,20 @@ export default function ScheduleScreen({
         </View>
         <Text style={[styles.pngHint, { color: LIGHT_TABLE.muted }]}>
           PNG memuat seluruh tabel (semua kolom & baris) dan tersimpan di galeri.
+        </Text>
+
+        {/* Unduh tabel sebagai Excel — lewat lembar berbagi sistem */}
+        <View style={{ marginTop: 12 }}>
+          <PrimaryButton
+            label={excelBusy ? 'Membuat Excel…' : 'Unduh Excel'}
+            icon={<Download size={18} color="#fff" />}
+            onPress={downloadTableExcel}
+            disabled={excelBusy}
+          />
+        </View>
+        <Text style={[styles.pngHint, { color: LIGHT_TABLE.muted }]}>
+          Excel berisi tabel yang sama (hari, tanggal, waktu, judul, lokasi,
+          pesan, prioritas, status) dan bisa dibuka di Excel / Google Sheets.
         </Text>
       </CenteredModal>
 
