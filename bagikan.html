@@ -6,6 +6,10 @@
   <title>Jadwal bersama — Zeitplan</title>
   <meta name="description" content="Lihat jadwal yang dibagikan lewat Zeitplan." />
   <link rel="icon" href="/assets/owl-logo.webp" />
+  <!-- SheetJS untuk tombol Unduh Excel (revisi v2.1.7). Versi sama dengan
+       yang dipakai aplikasi (0.18.5). Bila CDN tidak bisa dimuat, tombol
+       Excel menampilkan pesan dan tidak merusak halaman. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <style>
     :root {
       --blue: #2668e8;
@@ -31,7 +35,7 @@
       color: var(--navy);
       min-height: 100vh;
     }
-    .wrap { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
     .brand {
       display: flex; align-items: center; gap: 10px;
       font-weight: 800; font-size: 20px; color: var(--navy);
@@ -59,6 +63,11 @@
     .btn-secondary { background: #eef3fe; color: var(--navy); }
     .btn-secondary:hover { background: #dbeafe; }
     table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+    /* Revisi v2.1.7: tabel dibuat LEBAR (min-width) di dalam wadah yang
+       bisa digeser horizontal — kolom tidak lagi menumpuk, apalagi setelah
+       tambah 2 kolom (Lokasi + Pesan). */
+    .table-scroll { overflow-x: auto; margin-top: 8px; -webkit-overflow-scrolling: touch; }
+    .table-scroll table { min-width: 880px; margin-top: 0; }
     th {
       background: var(--blue); color: #fff; text-align: left;
       padding: 10px 8px; font-size: 12px;
@@ -193,6 +202,8 @@
           timeSort: String(a.start || ""),
           time: esc(a.start || "") + "–" + esc(a.end || ""),
           title: a.title,
+          location: typeof a.location === "string" ? a.location : "",
+          message: typeof a.note === "string" ? a.note : "",
           priority: null,
           status: ["Terjadwal", "chip-plan"],
         });
@@ -206,6 +217,8 @@
           timeSort: String(t.time || ""),
           time: esc(t.time || ""),
           title: t.title,
+          location: "",
+          message: "",
           priority: t.priority || null,
           status: st,
         });
@@ -224,14 +237,16 @@
             "<td>" + esc(r.dateLabel) + "</td>" +
             "<td>" + r.time + "</td>" +
             "<td><strong>" + esc(r.title) + "</strong></td>" +
-            '<td class="hide-sm">' + (r.priority ? esc(r.priority) : "—") + "</td>" +
+            "<td>" + (r.location ? esc(r.location) : "—") + "</td>" +
+            "<td>" + (r.message ? esc(r.message) : "—") + "</td>" +
+            "<td>" + (r.priority ? esc(r.priority) : "—") + "</td>" +
             '<td><span class="chip ' + r.status[1] + '">' + esc(r.status[0]) + "</span></td>" +
             "</tr>";
         }).join("");
         tableHtml =
-          '<table><thead><tr><th>Tanggal</th><th>Waktu</th><th>Agenda / Tugas</th>' +
-          '<th class="hide-sm">Prioritas</th><th>Status</th></tr></thead>' +
-          "<tbody>" + body + "</tbody></table>";
+          '<div class="table-scroll"><table><thead><tr><th>Tanggal</th><th>Waktu</th><th>Agenda / Tugas</th>' +
+          "<th>Lokasi</th><th>Pesan</th><th>Prioritas</th><th>Status</th></tr></thead>" +
+          "<tbody>" + body + "</tbody></table></div>";
       }
 
       var deepLink = "zeitplan://bagikan?d=" + encodeURIComponent(d);
@@ -246,6 +261,7 @@
         "setelah itu tidak otomatis muncul di sini.</p>" +
         '<div class="actions">' +
         '<a class="btn btn-primary" href="' + esc(deepLink) + '">Buka di aplikasi Zeitplan</a>' +
+        '<button class="btn btn-secondary" type="button" id="excelBtn">Unduh Excel</button>' +
         '<button class="btn btn-secondary" type="button" id="copyBtn">Salin link</button>' +
         "</div>";
 
@@ -272,6 +288,39 @@
           try { document.execCommand("copy"); done(); } catch (e) { /* biarkan tombol apa adanya */ }
           document.body.removeChild(ta);
         }
+      });
+
+      // Unduh Excel (revisi v2.1.7): isi sama dengan tabel yang tampil.
+      var excelBtn = document.getElementById("excelBtn");
+      excelBtn.addEventListener("click", function () {
+        if (typeof window.XLSX === "undefined") {
+          alert("Pustaka Excel belum termuat. Periksa koneksi internet lalu muat ulang halaman ini.");
+          return;
+        }
+        if (rows.length === 0) {
+          alert("Jadwal ini kosong, tidak ada yang bisa diunduh.");
+          return;
+        }
+        var sheetRows = rows.map(function (r) {
+          return {
+            "Tanggal": r.dateLabel,
+            "Waktu": r.time,
+            "Agenda / Tugas": r.title,
+            "Lokasi": r.location || "",
+            "Pesan": r.message || "",
+            "Prioritas": r.priority || "—",
+            "Status": r.status[0],
+          };
+        });
+        var ws = window.XLSX.utils.json_to_sheet(sheetRows);
+        ws["!cols"] = [
+          { wch: 16 }, { wch: 14 }, { wch: 34 },
+          { wch: 20 }, { wch: 36 }, { wch: 12 }, { wch: 12 },
+        ];
+        var wb = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(wb, ws, "Jadwal");
+        var safeName = data.name.trim().replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ").trim() || "Jadwal";
+        window.XLSX.writeFile(wb, safeName + ".xlsx");
       });
     })();
   </script>
