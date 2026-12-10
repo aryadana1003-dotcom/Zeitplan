@@ -10,31 +10,50 @@ sampai urusan keluarga.
 - 📥 Unduh APK lewat landing page: https://www.zeitplan.my.id
 - 🌐 Landing page: https://www.zeitplan.my.id
 
-## Status: v2.1.5 (Android)
+## Status: v2.1.7 (Android)
 
-v2.1.5 adalah aplikasi **local-first**: semua data tersimpan di HP
+v2.1.7 adalah aplikasi **local-first**: semua data tersimpan di HP
 (AsyncStorage), tanpa server. Cocok untuk dipakai sendiri sehari-hari.
+
+### Yang baru di v2.1.7
+
+- Tabel jadwal (mingguan dan jadwal bersama) kini punya kolom **Lokasi**
+  dan **Pesan**, dan bisa diunduh sebagai file **Excel (.xlsx)** selain
+  gambar (PNG)
+- Agenda bisa diisi **lokasi (opsional)** di antara judul dan pesan
+- **Jam deadline** tugas di jadwal bersama bisa diubah di layar ubah tugas
+- Halaman web berbagi jadwal (`/bagikan`) kini tabelnya lebih lebar dan
+  bisa digeser ke samping, plus tombol Unduh Excel
+- Catatan yang dikunci langsung pindah ke halaman **Catatan Terkunci** dan
+  tidak tampil lagi di Semua
+- v2.1.6: perbaikan crash saat membuka layar Catatan dan layar pemulihan
+  bila terjadi error saat menampilkan halaman
 
 ### Yang bisa dilakukan
 
 - **Hari Ini** — dashboard: sapaan, agenda berikutnya, streak, progres
   minggu ini, tugas paling mendesak, dan daftar pengingat
 - **Jadwal** — jadwal mingguan (Senin–Minggu) dengan warna per kegiatan,
-  tambah agenda baru (judul, pesan opsional, jam, kategori, dan pengingat
-  yang bisa diatur: mati, saat dimulai, 5/10/30 menit, 1 jam, 1 hari,
-  atau 1 minggu sebelumnya), kalender bulanan, dan tabel mingguan yang
-  bisa diunduh sebagai gambar (PNG) dengan ukuran yang bisa diatur
+  tambah agenda baru (judul, lokasi opsional, pesan opsional, jam, kategori,
+  dan pengingat yang bisa diatur: mati, saat dimulai, 5/10/30 menit, 1 jam,
+  1 hari, atau 1 minggu sebelumnya), kalender bulanan, dan tabel mingguan
+  yang bisa diunduh sebagai gambar (PNG) dengan ukuran yang bisa diatur,
+  atau sebagai file Excel (.xlsx)
 - **Jadwal Bersama** — buat jadwal bersama (nama, agenda, dan tugas
   sendiri), lalu bagikan lewat tautan. Penerima membuka tautan di web
   atau di aplikasi dan melihat salinan jadwalnya. Tautan berisi salinan
-  saat dibuat, bukan sinkronisasi hidup
+  saat dibuat, bukan sinkronisasi hidup. Jam deadline tugas di jadwal
+  bersama bisa diubah di layar ubah tugas. Tabel jadwal bersama bisa
+  diunduh sebagai gambar (PNG) atau file Excel (.xlsx), dengan kolom
+  Lokasi dan Pesan
 - **Tugas** — tugas dengan deadline, prioritas, dan sub-tugas; centang
   tugas dan sub-tugas sinkron dua arah (centang tugas ikut mencentang
   semua sub-tugasnya, dan bila semua sub-tugas tercentang, tugas ikut
   tercentang). Tanggal dan jam deadline bisa diubah di layar ubah tugas
 - **Catatan** — catatan bebas + checklist, dikelompokkan per topik/proyek,
   bisa dikunci dengan pola (lupa pola bisa dipulihkan lewat pertanyaan
-  keamanan), disematkan, dan dihapus ke Sampah (pulih 30 hari)
+  keamanan), disematkan, dan dihapus ke Sampah (pulih 30 hari). Catatan
+  yang dikunci hanya tampil di halaman Catatan Terkunci
 - **Streak** — hitung hari beruntun menyelesaikan minimal 1 tugas,
   dalam 4 tahap mingguan (Minggu 1–4), lengkap dengan animasi api
 - **Profil** — profil, streak harian, statistik, dan pengaturan
@@ -95,6 +114,7 @@ src/
   lib/backup.ts          Cadangan manual (file JSON)
   lib/saveImage.ts       Simpan/bagikan gambar ke galeri
   lib/widgetData.ts      Data widget layar beranda
+  lib/excelExport.ts     Export tabel jadwal ke Excel (.xlsx)
   components/ui.tsx      Kartu, chip, tombol
   screens/
     TodayScreen.tsx      Hari Ini (dashboard)
