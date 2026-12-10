@@ -182,11 +182,18 @@ export default function NotesScreen({
     () => activeNotes.filter((n) => n.locked),
     [activeNotes],
   );
+  // Revisi v2.1.7: catatan terkunci TIDAK tampil di halaman "Semua" —
+  // hanya di halaman "Catatan terkunci". Sebelumnya catatan terkunci
+  // tetap muncul di "Semua" sebagai kartu "Catatan terkunci".
+  const unlockedNotes = useMemo(
+    () => activeNotes.filter((n) => !n.locked),
+    [activeNotes],
+  );
 
   const topics = useMemo(() => {
-    const set = new Set(activeNotes.map((n) => n.topic));
+    const set = new Set(unlockedNotes.map((n) => n.topic));
     return ['Semua', ...Array.from(set)];
-  }, [activeNotes]);
+  }, [unlockedNotes]);
 
   // Bila topik yang sedang difilter sudah tidak ada lagi (semua catatan
   // topik itu dihapus/diubah topiknya), kembalikan ke 'Semua' — kalau
@@ -218,9 +225,9 @@ export default function NotesScreen({
   };
 
   const notes = useMemo(
-    () => filterAndSort(activeNotes, true),
+    () => filterAndSort(unlockedNotes, true),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [activeNotes, topicFilter, searchQuery],
+    [unlockedNotes, topicFilter, searchQuery],
   );
   const lockedList = useMemo(
     () => filterAndSort(lockedNotes, false),
@@ -462,7 +469,7 @@ export default function NotesScreen({
 
   const pinSelected = () => {
     if (selectedIds.size === 0) return;
-    const selected = activeNotes.filter((n) => selectedIds.has(n.id));
+    const selected = unlockedNotes.filter((n) => selectedIds.has(n.id));
     const allPinned = selected.length > 0 && selected.every((n) => n.pinned);
     selected.forEach((n) => updateNote(n.id, { pinned: !allPinned }));
     clearSelection();
@@ -821,7 +828,7 @@ export default function NotesScreen({
               <LayoutList size={20} color={view === 'list' ? theme.accent : theme.text} />,
               view === 'list',
               goToList,
-              activeNotes.length > 0 ? String(activeNotes.length) : undefined,
+              unlockedNotes.length > 0 ? String(unlockedNotes.length) : undefined,
             )}
             {drawerItem(
               'Catatan terkunci',
